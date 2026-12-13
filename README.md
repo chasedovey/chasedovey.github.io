@@ -18,9 +18,6 @@ npm run dev
 | Page text | `src/pages/*.astro` |
 | Colors, fonts, layout | `src/layouts/Base.astro` |
 
-## Before launch
+## To do
 
-- Fill the placeholders in `src/site.ts` (Substack embed URL, social links).
-- Add the headshot and résumé on the About page.
-- Delete `src/content/writing/sample-post.md`.
-- Add `public/CNAME` containing `chasedovey.com`, then set the custom domain in the repo's Pages settings.
+Open items are tracked in [TODO.md](TODO.md).
