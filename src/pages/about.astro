@@ -1,0 +1,48 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../site';
+---
+<Base title="About" description="Who Chase Dovey is and what he works on.">
+  <h1>About</h1>
+
+  <!-- PLACEHOLDER: headshot goes here (public/chase-dovey.jpg) -->
+  <div class="photo" role="note">Headshot placeholder</div>
+
+  <!-- DRAFT bio, written from the public résumé. Edit freely. -->
+  <p>
+    I'm Chase Dovey, based in Houston, Texas. I take a technology apart until I understand how it
+    works, build things with it, and then teach what I learned in the open.
+  </p>
+  <p>
+    Right now my subject is AI agents: how they are built, how they fail, and how to make them safe
+    to run. Before that it was cloud infrastructure, where I spent a decade as an architect and
+    wrote nine Azure certification courses.
+  </p>
+  <p>
+    My research goes through <a href="https://averagejoeslab.com">AverageJoesLab</a>, and my client
+    work goes through <a href="https://odovey.com">O'Dovey</a>. Everything I write is published
+    here first.
+  </p>
+
+  <h2>What I run</h2>
+  <ul class="posts">
+    {site.orgs.map((org) => (
+      <li>
+        <time>{org.role}</time>
+        <a href={org.href}>{org.name}</a>
+        <p>{org.blurb}</p>
+      </li>
+    ))}
+  </ul>
+
+  <h2>Résumé</h2>
+  <p class="muted">Placeholder: add the résumé as a page or a PDF in <code>public/</code> and link it here.</p>
+</Base>
+
+<style>
+  .photo {
+    width: 9rem; height: 9rem; border-radius: 50%; margin: 0 0 1.5rem;
+    display: grid; place-items: center; text-align: center; padding: 1rem;
+    border: 2px dashed var(--muted); color: var(--muted); font-size: 0.8rem;
+  }
+</style>
