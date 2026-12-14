@@ -5,7 +5,7 @@ date: 2026-12-14
 image: /writing/functional-primitives-of-agency/share.png
 ---
 
-Every agent does the same five things: input handling, context assembly, decision making, output handling, and control flow. I call these the functional primitives of agency, and I'm proposing them as the common terms for describing any agent, because right now we have none. Without them we can't compare one agent to another, and we can't tell how much a harness changes what a model can do.
+The industry says we can't compare agents fairly because the way they're built varies so much. I'd go a step further: we can't even compare the ways they're built, because we haven't agreed on what the parts are for. I'm proposing that agreement. Every agent does the same five things: input handling, context assembly, decision making, output handling, and control flow. I call these the functional primitives of agency.
 
 ## The problem
 
@@ -15,7 +15,7 @@ A model on its own doesn't do anything. It runs inside a harness, which is every
 
 So people are asking for the harness to be reported alongside the score. In what terms, though? That paper breaks a harness into seven layers. [A study of eleven coding agents](https://arxiv.org/abs/2609.00006) breaks it into seven subsystems, and they aren't the same seven. [Another](https://arxiv.org/abs/2606.10106) says there are four things every harness needs. It's careful work, but the lists don't line up, and they all describe today's coding agents, which change every few months.
 
-We need to go a level lower, to what any agent has to do.
+That's the deeper problem. You can't compare two ways of building something until you agree on the job they're both doing. So we need to go a level lower, to what any agent has to do.
 
 ## The five
 
@@ -89,6 +89,6 @@ Build for the job. Once we know which mechanisms work for which tasks, we can de
 
 ## Summary
 
-Every agent does five things, and agents differ only in how each one is built. That gives us common terms for comparing agents and for measuring what a harness does to a model. The loop itself is old, going back to cybernetics in the 1940s. What I'm adding is that it comes down to these five, for any agent.
+We can't compare agents until we can compare how they're built, and we can't compare how they're built until we agree on what the parts are for. I'm proposing five: every agent does these five things, and agents differ only in how each one is built. The loop itself is old, going back to cybernetics in the 1940s. What I'm adding is that it comes down to these five, for any agent.
 
 That could be wrong. It would take an agent missing one of the five, two of the five that turn out to be the same job, or a part some agent needs that doesn't fit in any of them. I haven't found one. If you do, I want to hear it.
