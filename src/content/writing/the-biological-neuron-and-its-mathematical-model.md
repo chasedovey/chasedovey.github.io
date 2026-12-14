@@ -1,24 +1,17 @@
 ---
 title: "The Biological Neuron and Its Mathematical Model"
-description: "From dendrites to equations. How researchers looked at a real brain cell and distilled it into the mathematical model that launched artificial intelligence."
+description: "What a real neuron does, and how McCulloch and Pitts reduced it in 1943 to a binary threshold unit that can compute any Boolean function."
 date: 2026-03-04
-source: "cdovey.dev"
 ---
-## Introduction
+A neuron is a cell specialised for signalling. The human brain has roughly 86 billion of them, wired together by trillions of connections. One way to study a system you cannot fully observe is to model it: strip it down to its essential behaviour, write that behaviour as mathematics, and test whether the model reproduces what the real system does. Where it fails, the gap tells you what you missed.
 
-What is a neuron? A specialized type of cell, nicknamed a brain cell, that provides the human brain with both its structure and the mechanics necessary for intelligent capabilities. Roughly 86 billion of them wire together with trillions of connections into a network so dense that it gives rise to perception, memory, language, reasoning, consciousness itself. Understanding the neuron is the first step toward understanding the mind.
+In 1943, neurophysiologist Warren McCulloch and logician Walter Pitts applied that method to the neuron in [A Logical Calculus of the Ideas Immanent in Nervous Activity](https://www.cs.cmu.edu/~./epxing/Class/10715/reading/McCulloch.and.Pitts.pdf). A neuron receives signals on its input branches, combines them in its cell body, and fires a signal down its output line if the total reaches a threshold. They wrote that as a function: take binary inputs, count the active excitatory ones, output 0 if any inhibitory input is active, and otherwise output 1 if the count reaches the threshold. They discarded the chemistry, the cell's shape and the ions moving through membranes, and kept the logic.
 
-Humans have always been obsessed with this question. How does tissue produce thought? One of the most powerful approaches we have developed is building mathematical models of biology. You take a system you cannot fully observe, strip it down to its essential behavior, express that behavior in mathematics, and test whether the model reproduces what the real system does. If it does, you have captured something true about the mechanism. If it does not, the gap tells you what you missed.
-
-In 1943, neurophysiologist Warren McCulloch and mathematician Walter Pitts applied exactly this method to the neuron in their paper [A Logical Calculus of the Ideas Immanent in Nervous Activity](https://www.cs.cmu.edu/~./epxing/Class/10715/reading/McCulloch.and.Pitts.pdf). They asked a deceptively simple question: can you describe what a single neuron does using math? They studied the biology. A neuron receives signals through its input branches, sums them in its cell body, and if the total exceeds a threshold, fires a signal down its output line to the next neuron. Receive, sum, decide, output. They realized this behavior maps directly to a mathematical function. Take a set of binary inputs, count the excitatory ones, check if any inhibitory input vetoes firing, and if the excitatory total crosses a threshold, output a 1. If not, output a 0. They threw away the chemistry, the timing, the cell's shape, the ions flowing through membranes. They kept only the logic.
-
-That distillation, binary inputs, excitatory summation, inhibitory veto, threshold activation, binary output, turned out to be one of the most consequential simplifications in the history of computing. Every neural network, every deep learning model, every transformer powering today's LLMs can trace its lineage back to that 1943 paper.
-
-I wanted to put myself in their shoes. Not just learn the model, but understand what they were looking at when they built it. So I asked myself the same question McCulloch and Pitts asked: what does a neuron actually do, and what is the simplest mathematical abstraction that captures it? The rest of this post is that chain of thought. The biology they started with, the mathematics they extracted, and the gap between the two.
+Every neural network since, including the transformers behind today's LLMs, descends from that paper. I wanted to follow the same path they did: start from the biology, extract the mathematics, and be clear about what gets lost between the two.
 
 ## The Neuron: Basic Anatomy
 
-If I want to model a neuron mathematically, I first need to understand what it actually looks like and what its parts do. Despite enormous variation in shape and size across the nervous system, every neuron shares the same functional components.
+Neurons vary enormously in shape and size, but the typical one has the same functional parts.
 
 <svg viewBox="0 0 660 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Biological neuron with animated signal mechanics: graded potentials decay along dendrites to the soma, summation triggers the axon hillock, the action potential jumps node-to-node via saltatory conduction, and neurotransmitter vesicles release at synaptic boutons." style="max-width:700px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Biological neuron anatomy and signal mechanics: dendritic spines, passive graded potentials, soma integration, hillock threshold, saltatory conduction at Nodes of Ranvier, and vesicle release at synaptic boutons</title>
@@ -333,29 +326,27 @@ If I want to model a neuron mathematically, I first need to understand what it a
   </circle>
 </svg>
 
-*Figure 1: Complete neuron anatomy and signal mechanics. Neurotransmitter vesicles (white dots) cross the pre-synaptic cleft from upstream terminals (faint yellow lines) to dendritic spines. The spines flash on binding, initiating graded potentials that decay as they passively propagate toward the soma. The soma integrates all inputs (stroke glow). If the summed voltage crosses threshold, the axon hillock fires sharply. The action potential jumps node-to-node via saltatory conduction: each Node of Ranvier flashes white (depolarization) then dims purple (refractory period), preventing backward propagation. At all six boutons, Ca2+ influx triggers vesicle release across the output synaptic cleft (faint green postsynaptic membrane). The animation loops continuously, connecting output vesicle release to input synaptic crossing, simulating signal propagation through a chain of neurons.*
+*Figure 1: Neuron anatomy and signal flow. Neurotransmitter (white dots) crosses the synaptic cleft from upstream terminals (faint yellow lines) to dendritic spines. Binding starts graded potentials that decay as they spread passively toward the soma, where the inputs are summed (stroke glow). If the summed voltage crosses threshold at the axon hillock, an action potential fires and jumps from node to node by saltatory conduction: each Node of Ranvier flashes white (depolarization) then dims purple (refractory period), which stops the signal travelling backward. At the boutons, Ca2+ influx triggers vesicle release into the output synaptic cleft (faint green postsynaptic membrane). The loop links output release back to input, as in a chain of neurons.*
 
-**Dendrites** are the input structures. They branch outward from the cell body like tree roots, forming a dense receiving network. A single neuron can have thousands of dendritic branches, each receiving signals from different upstream neurons. The point where an upstream neuron's axon terminal meets a dendrite is called a **synapse**, and it is the fundamental unit of neural communication. Already I can see a pattern forming: multiple inputs feeding into a single cell.
+**Dendrites** are the input structures. They branch out from the cell body, and a single neuron can receive thousands of inputs across them, from many upstream neurons. The junction where an upstream axon terminal meets the receiving cell is a **synapse**. Many inputs feed one cell.
 
-**The soma** (cell body) is the integration center. It contains the nucleus and the metabolic machinery that keeps the cell alive, but its computational role is to combine all incoming signals from the dendrites. The soma does not simply add these signals. It integrates them over time and space, with signals arriving at different moments and different locations on the dendritic tree contributing differently to the total. This is the first hint of summation.
+**The soma** (cell body) holds the nucleus and the metabolic machinery, and it is where incoming signals combine. It does not simply add them. Signals arriving at different times and at different places on the dendritic tree contribute differently to the total.
 
-**The axon hillock** sits at the junction between the soma and the axon. This small region has the highest concentration of voltage-gated sodium channels in the entire neuron, making it the trigger zone. When the integrated signal at the hillock exceeds a threshold (approximately -55mV from a resting potential of -70mV), the neuron fires an action potential. A threshold that determines whether the cell fires or stays silent. That is a decision boundary.
+**The axon hillock** is the junction between soma and axon. It and the initial segment of the axon just beyond it have the neuron's highest density of voltage-gated sodium channels, which makes this region the trigger zone. When the combined signal there reaches a threshold (roughly -55mV, from a resting potential near -70mV), the neuron fires an action potential. That threshold is a decision boundary.
 
-**The axon** is the output fiber. It carries the action potential away from the soma toward other neurons. Axons can be extremely long, up to a meter in motor neurons running from the spinal cord to the foot. Many axons are wrapped in a fatty insulating layer called **myelin sheath**, with periodic gaps called **Nodes of Ranvier** where the signal is regenerated. This insulation dramatically increases signal speed.
+**The axon** is the output fibre. It carries the action potential away from the soma. Axons can be up to a metre long, as in the motor neurons that run from the spinal cord to the foot. Many are wrapped in an insulating **myelin sheath** with periodic gaps, the **Nodes of Ranvier**, where the signal is regenerated. Myelin greatly increases conduction speed.
 
-**Axon terminals** (synaptic boutons) are the branching endpoints of the axon. When an action potential arrives, the terminal releases neurotransmitter molecules into the synaptic gap, carrying the signal to the next neuron's dendrites. One output, broadcast to many downstream neurons.
+**Axon terminals** (synaptic boutons) are the branching ends of the axon. When an action potential arrives, they release neurotransmitter into the synaptic cleft, passing the signal to the next cells. One output goes to many downstream neurons.
 
-So the anatomy alone gives me a blueprint: multiple inputs, integration, a threshold decision, and a single output. The question now is how the signal itself behaves.
+The anatomy already gives a blueprint: multiple inputs, integration, a threshold decision, one output.
 
 ## The Action Potential: All-or-Nothing
 
-Now I need to understand the signal itself. What actually happens when a neuron fires?
+At rest, the inside of a neuron sits at about -70 millivolts relative to the outside. This **resting potential** comes mainly from potassium (K+) leaking out through channels that are open at rest. The sodium-potassium pump maintains the concentration gradients behind it by moving Na+ out and K+ in.
 
-At rest, the neuron's interior sits at approximately -70 millivolts relative to the outside, maintained by ion pumps that actively transport sodium (Na+) out and potassium (K+) in. This is the **resting potential**.
+When excitatory input depolarizes the trigger zone past threshold (around -55mV), voltage-gated sodium channels open. Na+ rushes in and drives the voltage sharply positive, to about +40mV. This is the rising phase.
 
-When excitatory signals from dendrites depolarize the axon hillock past the threshold (around -55mV), voltage-gated sodium channels snap open. Na+ rushes in, driving the voltage sharply positive (to about +40mV). This rapid depolarization is the rising phase.
-
-Within a millisecond, sodium channels inactivate and potassium channels open. K+ flows out, repolarizing the cell back past resting potential to about -80mV (the undershoot or hyperpolarization). The ion pumps then restore the resting state.
+Within about a millisecond the sodium channels inactivate and voltage-gated potassium channels open. K+ flows out, repolarizing the cell and briefly overshooting to about -80mV (the undershoot, or after-hyperpolarization). As those potassium channels close, the membrane settles back to rest.
 
 <svg viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Graph of an action potential showing membrane voltage over time: resting at -70mV, rapid depolarization to +40mV peak, repolarization, undershoot to -80mV, then return to resting potential." style="max-width:460px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Action potential voltage trace showing the all-or-nothing spike from resting potential through depolarization, peak, repolarization, and undershoot</title>
@@ -391,37 +382,35 @@ Within a millisecond, sodium channels inactivate and potassium channels open. K+
   </circle>
 </svg>
 
-*Figure 2: The action potential. Membrane voltage sits at the resting potential (-70mV) until depolarization crosses the threshold (-55mV), triggering a rapid spike to +40mV. The signal is all-or-nothing: same amplitude every time, regardless of stimulus strength.*
+*Figure 2: The action potential. Membrane voltage sits at the resting potential (-70mV) until depolarization crosses the threshold (-55mV), triggering a spike to about +40mV. The spike has the same amplitude every time, regardless of stimulus strength.*
 
-Here is the critical insight for building a model: this is a **binary event**. The neuron either fires a full action potential or it does not fire at all. There is no partial spike, no half-signal. The amplitude of every action potential is the same regardless of stimulus strength. Stimulus intensity is encoded in **firing rate** (how many spikes per second), not spike amplitude.
+For modelling, the key fact is that this is a **binary event**. The neuron fires a full action potential or none. Every spike in a given neuron has essentially the same amplitude, so stimulus intensity is carried mostly by **firing rate** (spikes per second), not spike size.
 
-This is the property that makes mathematical modeling tractable. If I ignore firing rate and look at a single moment in time, the neuron's output is binary: 1 or 0, fire or do not fire. That maps directly to a mathematical function with a binary output.
+If I ignore firing rate and look at a single moment, the neuron's output is 1 or 0. That maps directly to a function with a binary output.
 
 ## Synaptic Transmission: How Neurons Talk
 
-I have inputs, summation, a threshold, and a binary output. But not all inputs are equal. The next piece of the puzzle is how neurons communicate across the gaps between them, and why some connections matter more than others.
+When an action potential reaches an axon terminal, it triggers the release of neurotransmitter into the synaptic cleft, a gap roughly 20 nanometres wide. The molecules bind to receptors on the receiving neuron and open ion channels that either depolarize or hyperpolarize it.
 
-When an action potential reaches an axon terminal, it triggers the release of neurotransmitter molecules into the synaptic cleft (the gap between neurons, roughly 20 nanometers wide). These molecules bind to receptors on the receiving neuron's dendrite, opening ion channels that either depolarize or hyperpolarize the receiving cell.
+**Excitatory synapses** (glutamate is the main excitatory transmitter in the brain) depolarize the membrane and bring it closer to threshold.
 
-**Excitatory synapses** (using neurotransmitters like glutamate) push the receiving neuron toward firing. They depolarize the membrane, bringing it closer to threshold.
+**Inhibitory synapses** (GABA is the main inhibitory one) typically hyperpolarize the membrane and make threshold harder to reach.
 
-**Inhibitory synapses** (using neurotransmitters like GABA) push the receiving neuron away from firing. They hyperpolarize the membrane, making it harder to reach threshold.
+Synapses differ in strength. More transmitter released or more receptors available means a larger effect on the membrane potential, and so more influence on whether the receiving neuron fires. McCulloch and Pitts threw this away: they treated all excitatory inputs as equal and gave inhibitory inputs an absolute veto.
 
-Not all synapses are equal. Some connections are strong (more neurotransmitter released, more receptors available, larger effect on membrane potential) and some are weak. The strength of a synapse determines how much influence it has on the receiving neuron's decision to fire. This variable synaptic strength is a real and important feature of biology. But as I will see shortly, McCulloch and Pitts chose to throw it away in their model, treating all excitatory inputs as equal and giving inhibitory inputs an absolute veto. That simplification is what makes their math tractable.
-
-Furthermore, synaptic strength is not fixed. **Synaptic plasticity**, the ability of synapses to strengthen or weaken over time, is the biological basis of learning. Donald Hebb described this principle in 1949: when a presynaptic neuron consistently contributes to causing the postsynaptic neuron to fire, the synapse between them strengthens. This is often paraphrased as "neurons that fire together wire together" (a summary coined decades later by Carla Shatz, not Hebb's own words, but a faithful distillation of his idea). This is worth noting for later: the connection strengths can change. The brain learns by adjusting them.
+Synaptic strength is also not fixed. **Synaptic plasticity**, the strengthening and weakening of synapses over time, is the biological basis of learning. Donald Hebb proposed the principle in 1949: when a presynaptic neuron repeatedly takes part in firing a postsynaptic neuron, the synapse between them strengthens. The slogan "neurons that fire together wire together" is a later paraphrase, usually credited to Carla Shatz, not Hebb's own wording. The brain learns by adjusting connection strengths. That matters later.
 
 ## Spatial and Temporal Integration
 
-I said the soma sums its inputs, but the reality is more nuanced than simple addition. The soma performs two distinct types of integration, and understanding the difference matters for deciding what to keep in the model and what to throw away.
+The soma combines its inputs in two ways.
 
-**Spatial summation** occurs when signals arrive from multiple synapses at the same time. Each synapse produces a small voltage change (an excitatory or inhibitory postsynaptic potential). These changes propagate through the dendrites to the soma, where they combine. If enough excitatory inputs arrive simultaneously to push the hillock past threshold, the neuron fires. In reality, each synapse contributes a different amount based on its strength. But for the simplest model, I can treat each excitatory input as contributing equally and ask: did enough of them fire at once to cross the threshold? That is the counting operation I am building toward.
+**Spatial summation** combines signals arriving at different synapses at the same time. Each synapse produces a small voltage change (an excitatory or inhibitory postsynaptic potential) that spreads through the dendrites to the soma. If enough excitatory input arrives together to push the trigger zone past threshold, the neuron fires. In reality each synapse contributes a different amount. For the simplest model I can treat every excitatory input as equal and ask whether enough of them were active at once.
 
-**Temporal summation** occurs when signals arrive from the same synapse in rapid succession. Each individual signal might be too weak to trigger firing, but if they arrive fast enough, the voltage changes accumulate before the previous one decays. This integrates information over time.
+**Temporal summation** combines signals arriving at the same synapse in quick succession. Each alone may be too weak, but if they come fast enough the voltage changes accumulate before the earlier ones decay.
 
-For the purposes of a minimal model, spatial summation is the mechanism that matters most. It captures the core computation: take all excitatory inputs arriving at this moment, count how many are active, check if any inhibitory input vetoes, and compare the count against the threshold. Temporal summation adds a time dimension that makes the math significantly harder. If I want the simplest possible abstraction, I can set it aside and treat each computation as a single snapshot in time.
+A minimal model keeps spatial summation: take the excitatory inputs active at this moment, count them, check for an inhibitory veto, and compare the count with the threshold. Temporal summation adds a time dimension that makes the maths much harder, so I set it aside and treat each computation as a snapshot.
 
-<svg viewBox="0 0 500 180" xmlns="http://www.w3.org/2000/svg" style="max-width:540px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 500 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three active excitatory inputs and one inactive inhibitory input feed a soma that counts 3, compares it with a threshold of 2, and fires." style="max-width:540px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="500" height="180" rx="8" fill="#181818"/>
   <text x="250" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">signal integration at the soma</text>
   <!-- three excitatory input signals -->
@@ -477,44 +466,42 @@ For the purposes of a minimal model, spatial summation is the mechanism that mat
 
 ## The McCulloch-Pitts Neuron (1943)
 
-At this point I have all the biological pieces: inputs (excitatory and inhibitory), summation, a threshold, and a binary output. This is exactly where McCulloch and Pitts were in 1943. They looked at the same biology and asked the same question I have been working toward: what is the minimum abstraction that preserves the computational behavior?
-
-Their answer was deliberately reductive.
+Those are the biological pieces McCulloch and Pitts had: excitatory and inhibitory inputs, summation, a threshold and an all-or-nothing output. Their abstraction was deliberately reductive.
 
 ### What They Kept
 
-1. **Multiple binary inputs**: A neuron receives signals from many sources (dendrites from many upstream neurons). Each input is either active (1) or inactive (0).
-2. **Excitatory and inhibitory classes**: Inputs are either excitatory (contributing toward firing) or inhibitory (vetoing firing entirely). In the original model, all excitatory inputs contributed equally (+1 each), and any single active inhibitory input could prevent the neuron from firing regardless of excitatory count.
-3. **Threshold firing**: If the total excitatory count exceeds a threshold (and no inhibitory input is active), the neuron fires (all-or-nothing).
-4. **Binary output**: The neuron either fires (1) or does not fire (0).
+1. **Multiple binary inputs**: each input from an upstream neuron is active (1) or inactive (0).
+2. **Excitatory and inhibitory classes**: every excitatory input contributes equally (+1). Any single active inhibitory input prevents firing, whatever the excitatory count.
+3. **Threshold firing**: if the excitatory count reaches the threshold and no inhibitory input is active, the neuron fires.
+4. **Binary output**: the neuron fires (1) or does not (0).
 
 ### What They Threw Away
 
-1. **Temporal dynamics**: Real neurons integrate signals over time. The McCulloch-Pitts model computes instantaneously.
-2. **Analog voltage**: Real membrane potentials are continuous values. The model uses binary.
-3. **Spatial structure**: Dendritic geometry matters in real neurons. The model treats all inputs as arriving at a single point.
-4. **Refractory period**: Real neurons cannot fire again immediately after an action potential. The model has no memory of previous states.
-5. **Neurotransmitter chemistry**: The model reduces the complex molecular machinery of synaptic transmission to a binary active/inactive signal.
-6. **Variable synaptic strength**: Real synapses have different strengths. The original model treats all excitatory inputs equally (+1 each).
-7. **Firing rate**: Real neurons encode information in spike frequency. The model produces a single binary value.
+1. **Temporal integration**: real neurons accumulate input over time. The model runs in discrete time steps with one step of synaptic delay, and a unit's output depends only on its inputs at the previous step.
+2. **Analog voltage**: membrane potential is continuous. The model is binary.
+3. **Spatial structure**: dendritic geometry matters in real neurons. The model treats all inputs as arriving at one point.
+4. **Refractory dynamics**: a real neuron cannot fire again immediately after a spike. A model unit carries no state from one step to the next.
+5. **Neurotransmitter chemistry**: the molecular machinery of the synapse becomes a binary active/inactive signal.
+6. **Variable synaptic strength**: real synapses differ in strength. The model's excitatory inputs are all +1.
+7. **Firing rate**: real neurons encode information in spike frequency. The model produces a single binary value.
 
 ### The Mathematical Formulation
 
-In the original 1943 model, the neuron computes:
+The neuron computes:
 
-```
+```text
 y = 1  if  no inhibitory input is active  AND  (x1 + x2 + ... + xn) >= threshold
 y = 0  otherwise
 ```
 
 Where:
 - `xi` are the binary excitatory inputs (0 or 1), each with equal influence
-- Any single active inhibitory input forces the output to 0 regardless of excitatory count
-- The threshold is a fixed integer: the minimum number of active excitatory inputs needed to fire
+- any single active inhibitory input forces the output to 0
+- the threshold is a fixed integer: the minimum number of active excitatory inputs needed to fire
 
-This is the strict McCulloch-Pitts formulation. It is deliberately simple: count the active excitatory inputs, check for any inhibitory veto, compare against a threshold. Later work would generalize this by introducing variable real-valued weights and a learning rule, but that is the next chapter in the story.
+Later work generalised this with real-valued weights and a learning rule. That is the subject of [the perceptron article](/writing/the-perceptron-rise-fall-and-resurrection/).
 
-<svg viewBox="0 0 440 170" xmlns="http://www.w3.org/2000/svg" style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 440 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="McCulloch-Pitts neuron: excitatory inputs each contribute +1 to a count, an inhibitory input can veto, and the count is compared with a threshold to give a binary output." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="440" height="170" rx="8" fill="#181818"/>
   <text x="220" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">McCulloch-Pitts neuron</text>
   <!-- excitatory input nodes -->
@@ -591,13 +578,13 @@ This is the strict McCulloch-Pitts formulation. It is deliberately simple: count
 
 ## Computing with Threshold Logic
 
-The model raises an immediate question: is this abstraction powerful enough to do anything useful? McCulloch and Pitts proved something profound: networks of their idealized neurons can compute any logical function. A single McCulloch-Pitts neuron can implement the basic Boolean logic gates.
+McCulloch and Pitts showed that networks of these idealised neurons can compute any logical function. A single unit is enough for each basic Boolean gate.
 
 ### AND Gate
 
-An AND gate outputs 1 only when both inputs are 1. Two excitatory inputs, no inhibitory inputs, threshold of 2:
+Output 1 only when both inputs are 1. Two excitatory inputs, threshold 2:
 
-```
+```text
 2 excitatory inputs, threshold: 2
 
 x1=0, x2=0 -> count 0 < 2 -> output 0
@@ -608,9 +595,9 @@ x1=1, x2=1 -> count 2 >= 2 -> output 1
 
 ### OR Gate
 
-An OR gate outputs 1 when at least one input is 1. Two excitatory inputs, no inhibitory inputs, threshold of 1:
+Output 1 when at least one input is 1. Two excitatory inputs, threshold 1:
 
-```
+```text
 2 excitatory inputs, threshold: 1
 
 x1=0, x2=0 -> count 0 < 1 -> output 0
@@ -621,16 +608,16 @@ x1=1, x2=1 -> count 2 >= 1 -> output 1
 
 ### NOT Gate
 
-A NOT gate inverts the input. The single input is inhibitory, there are no excitatory inputs, and the threshold is 0 (the neuron fires by default unless inhibited):
+Invert the input. The single input is inhibitory, there are no excitatory inputs, and the threshold is 0, so the neuron fires unless inhibited. This zero-threshold unit is the usual textbook construction. The 1943 paper itself builds "a and not b", with one excitatory and one inhibitory input, rather than a bare NOT.
 
-```
+```text
 0 excitatory inputs, 1 inhibitory input, threshold: 0
 
 x1=0 (inactive) -> no veto, count 0 >= 0 -> output 1
 x1=1 (active)   -> inhibitory veto      -> output 0
 ```
 
-<svg viewBox="0 0 500 160" xmlns="http://www.w3.org/2000/svg" style="max-width:540px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 500 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AND, OR and NOT gates each built from one McCulloch-Pitts neuron, with thresholds 2, 1 and 0." style="max-width:540px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="500" height="160" rx="8" fill="#181818"/>
   <text x="250" y="16" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">logic gates as McCulloch-Pitts neurons</text>
   <!-- AND gate -->
@@ -687,37 +674,37 @@ x1=1 (active)   -> inhibitory veto      -> output 0
   <text x="417" y="132" fill="#999" font-family="monospace" font-size="7" text-anchor="middle">NOT 0 = 1</text>
 </svg>
 
-### Toward Turing-Completeness
+### From Gates to Automata
 
-Since AND, OR, and NOT gates are sufficient to compute any Boolean function (they form a functionally complete set), this means networks of McCulloch-Pitts neurons can, in principle, compute anything that Boolean circuits can compute.
+AND, OR and NOT are functionally complete, so networks of McCulloch-Pitts neurons can compute anything a Boolean circuit can.
 
-They went further. The model already operates in discrete time steps (each neuron's output at time *t* depends on its inputs at time *t-1*). By adding feedback loops (outputs feeding back as inputs to the same network), they showed that networks of binary threshold units can simulate any finite automaton. This linked neural computation to the formal theory of computation that Turing had developed just seven years earlier. Finite automata are not Turing-complete (they lack unbounded memory), but the result was still remarkable: a model derived from biology could replicate any fixed-state computational process.
+The paper went further. Because each neuron's output at time *t* depends on its inputs at time *t-1*, a network with feedback loops has memory: its activity can depend on inputs from arbitrarily far back. Such a network is a finite-state machine, an equivalence Stephen Kleene made precise in 1956. A finite automaton is not Turing-complete, because it lacks unbounded memory. McCulloch and Pitts noted that a net given an external tape could compute what a Turing machine can, which tied a model derived from biology to the theory of computation Turing had published seven years earlier.
 
-But there is a glaring limitation: the thresholds and connections have to be **set by hand**. McCulloch and Pitts provided no mechanism for a network to learn the right configuration from data. Their model was a proof of computational capability, not a learning algorithm. Remember the synaptic plasticity I noted earlier, the brain's ability to strengthen and weaken connections? That is the biological mechanism for learning, and it is entirely absent from this model. The question of how to find the right configuration automatically would take another 15 years to answer.
+The limitation is that every threshold and connection has to be **set by hand**. The paper gives no way for a network to learn its configuration from data. It is a proof of computational capability, not a learning algorithm. Synaptic plasticity, the brain's mechanism for learning, is absent from the model. A rule for finding the configuration automatically took another 15 years.
 
 ## Biology vs. Model: A Side-by-Side View
 
-Now I can step back and see exactly what was kept and what was thrown away. This comparison matters because every subsequent development in neural networks recovered some piece of biology that this first model discarded.
+Much of what came later can be read as recovering something this first model discarded.
 
 | Biological Property | McCulloch-Pitts | Later Models |
 |---|---|---|
 | Multiple inputs | Yes | Yes |
-| Variable connection strength | No (equal excitatory, absolute inhibitory) | Yes (real-valued learnable weights) |
+| Variable connection strength | No (equal excitatory, absolute inhibitory) | Yes (real-valued weights) |
 | Threshold firing | Yes (step function) | Yes (activation functions) |
 | Binary output | Yes | No (continuous activations) |
-| Temporal dynamics | No | RNNs, LSTMs |
+| Temporal dynamics | Discrete time steps only | RNNs, LSTMs |
 | Analog voltage | No | Continuous-valued neurons |
 | Spatial dendritic structure | No | Still mostly ignored |
-| Synaptic plasticity | No | Backpropagation |
+| Synaptic plasticity | No | Learned weights (perceptron rule, backpropagation) |
 | Refractory period | No | Spiking neural networks |
 | Firing rate coding | No | Rate-coded networks |
 | Neurotransmitter diversity | No | Still mostly ignored |
 
-The original model was deliberately minimal. It captured the essence of neural computation, enough to compute any Boolean function, but not enough to learn. The gap column on the right is a roadmap for the next 80 years of AI research. The next step in the lineage, the perceptron, would add exactly what was missing: a rule for adjusting the weights automatically.
+The right-hand column is a rough roadmap of the next 80 years. The entries are engineering analogues, not biological models: backpropagation, for example, adjusts connection strengths but is not how synapses are thought to change.
 
 ## The McCulloch-Pitts Neuron in Code
 
-Everything above reduces to a handful of lines of Python. The function below is the complete McCulloch-Pitts neuron: count the active excitatory inputs, check for any inhibitory veto, compare against the threshold.
+The whole model is a few lines of Python: check for an inhibitory veto, count the active excitatory inputs, compare with the threshold.
 
 ```python
 def neuron(excitatory, inhibitory, threshold):
@@ -732,7 +719,7 @@ def neuron(excitatory, inhibitory, threshold):
     return 1 if sum(excitatory) >= threshold else 0
 ```
 
-The three logic gates from earlier, each a single neuron with the right threshold:
+The three gates, each a single neuron:
 
 ```python
 def AND(a, b):  return neuron([a, b], [], threshold=2)
@@ -740,7 +727,7 @@ def OR(a, b):   return neuron([a, b], [], threshold=1)
 def NOT(x):     return neuron([], [x], threshold=0)
 ```
 
-```
+```python
 >>> AND(1, 1), AND(1, 0), AND(0, 0)
 (1, 0, 0)
 
@@ -751,20 +738,16 @@ def NOT(x):     return neuron([], [x], threshold=0)
 (1, 0)
 ```
 
-A single McCulloch-Pitts neuron cannot compute XOR (it requires a nonlinear decision boundary). But a network of them can. XOR is just AND(OR(a, b), NOT(AND(a, b))):
+A single McCulloch-Pitts neuron cannot compute XOR, because no single threshold on a count separates its cases. A network can:
 
 ```python
 def XOR(a, b):
     return AND(OR(a, b), NOT(AND(a, b)))
 ```
 
-```
+```python
 >>> XOR(0, 0), XOR(0, 1), XOR(1, 0), XOR(1, 1)
 (0, 1, 1, 0)
 ```
 
-Four neurons, hand-wired, no learning. Every threshold set manually. That is the McCulloch-Pitts model in its entirety: powerful enough to compute any Boolean function, but every connection and threshold must be designed by the engineer. The question of how to make the network figure out the right configuration on its own is the subject of the next post.
-
-## Key Takeaways
-
-I started with a question: what does a neuron actually do, and what is the simplest mathematical abstraction that captures it? The answer, the same answer McCulloch and Pitts arrived at in 1943, is: binary inputs, excitatory summation with inhibitory veto, a threshold, and a binary output. A sophisticated electrochemical computer stripped down to its computational essence. That abstraction was powerful enough to prove that networks of simple threshold units can compute any Boolean function. But the thresholds and connections had to be hand-designed, and the biology I set aside along the way, variable synaptic strength, temporal dynamics, analog voltage, synaptic plasticity, is exactly what later generations of models would recover. The path from here to modern deep learning is the story of adding those pieces back, one by one.
+Four neurons, hand-wired, every threshold set manually. The model can compute any Boolean function, but someone has to design each connection. Making the network find its own configuration is where [the perceptron](/writing/the-perceptron-rise-fall-and-resurrection/) comes in.

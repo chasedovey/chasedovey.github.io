@@ -1,40 +1,29 @@
 ---
 title: "The Perceptron: Rise, Fall, and Resurrection"
-description: "The first machine that learned from data, the critique that nearly killed AI, and why Rosenblatt's insight still powers every neural network today."
+description: "How Rosenblatt's perceptron learned its own weights, why a single one cannot compute XOR, and what Minsky and Papert did and did not prove."
 date: 2026-03-05
-source: "cdovey.dev"
 ---
-## Introduction
+[The McCulloch-Pitts article](/writing/the-biological-neuron-and-its-mathematical-model/) ended with a gap. Networks of McCulloch-Pitts neurons can compute any Boolean function, but every threshold and connection has to be set by hand. That is manageable for a logic gate. It is impossible for a network that has to recognise a face or read handwriting from raw data. The model showed that neural computation works and said nothing about how to make it learn.
 
-The previous post ended with a gap. The McCulloch-Pitts neuron could compute any Boolean function, but every threshold and every connection had to be set by hand. For three inputs and a simple logic gate, that is manageable. For a network that needs to recognize a face, read handwriting, or classify anything meaningful from raw data, hand-design is impossible. The model proved that neural computation works. It said nothing about how to make it learn.
+In 1958, psychologist Frank Rosenblatt published [The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain](https://citeseerx.ist.psu.edu/document?repid=rep1&type=pdf&doi=65bebb15cdd2553d2af76f65b96d4e45b826094e). His perceptron was a threshold unit whose connection strengths were adjusted by experience instead of by a designer. The error-correcting learning rule and its convergence proof followed over the next few years and are set out in his 1962 book [*Principles of Neurodynamics*](https://archive.org/details/principles-of-neurodynamics).
 
-In 1958, psychologist Frank Rosenblatt looked at the McCulloch-Pitts model and asked a natural follow-up question: what if the connections could adjust themselves? He took the same mathematical structure (inputs, summation, threshold, binary output) and modified it. He replaced the equal +1 excitatory contributions with variable real-valued weights. He replaced the fixed integer threshold with a learnable bias. And then he added the piece that McCulloch and Pitts never had: a learning rule. An algorithm that takes labeled examples, computes the error, and nudges the weights in the direction that would have produced the correct answer. He called the result the perceptron, described in his paper [The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain](https://citeseerx.ist.psu.edu/document?repid=rep1&type=pdf&doi=65bebb15cdd2553d2af76f65b96d4e45b826094e).
-
-The perceptron could learn. But it could only learn functions that a single hyperplane can separate. Rosenblatt knew this. In his 1962 book [*Principles of Neurodynamics*](https://archive.org/details/principles-of-neurodynamics), he spent years working on multi-layer architectures that could overcome the limitation. He tried multiple approaches to propagate learning into hidden layers, but none of them worked. His learning rule required targets, and hidden neurons had no targets. When Marvin Minsky and Seymour Papert published their critique in 1969, the single-layer model was formally proven limited and the multi-layer training problem remained unsolved. Rosenblatt died in a boating accident in 1971, never seeing the solution. Funding collapsed, researchers moved on, and neural networks entered a winter that lasted over a decade.
-
-I wanted to put myself in Rosenblatt's shoes. He looked at McCulloch and Pitts' hand-designed neuron and asked: how do I make this learn? I want to ask myself the same question, starting from the M-P model I built in the previous post, and work through the reasoning that leads to the perceptron, its learning rule, its power, and its limits.
+Here I start from the McCulloch-Pitts (M-P) neuron and work through the reasoning that leads to the perceptron, its learning rule, what it can do and where it stops. I use the modern textbook form (real-valued weights, a bias, a step function), which is a cleaned-up version of what Rosenblatt built.
 
 ## From Counting to Weighting
 
-I left the McCulloch-Pitts model with a clear limitation: every connection was equal and every threshold was fixed. If I want the model to learn from data, those fixed elements are the first things that need to change.
+In the M-P model each active excitatory input adds +1 to a count, any active inhibitory input vetoes the output, and the neuron fires if the count reaches a fixed threshold. Three things have to change before it can learn.
 
-The M-P model treats all excitatory inputs equally: each active input contributes +1 to a running count, any active inhibitory input vetoes the output entirely, and the neuron fires if the count meets a fixed threshold. The connections have no strength. They are either on or off, excitatory or inhibitory, all equal.
+**Real-valued weights.** Each input gets its own connection strength, a real number that can be positive, negative or zero. A weight of 3.2 is a strong excitatory influence, -1.5 a moderate inhibitory one, and a weight near zero barely matters. The binary excitatory/inhibitory split becomes a continuous range.
 
-I need to change three things.
+**A bias term.** The fixed integer threshold becomes a bias that shifts the decision boundary and is adjusted along with the weights.
 
-**Variable real-valued weights.** Instead of every excitatory input contributing +1, what if each input gets its own connection strength? A real number that can be positive, negative, large, small, or zero. A weight of 3.2 means that input has strong excitatory influence. A weight of -1.5 means it has moderate inhibitory influence. A weight near zero means it barely matters. This replaces the binary excitatory/inhibitory distinction with a continuous spectrum of connection strengths.
-
-**A bias term.** Instead of a fixed integer threshold, I replace it with a learnable bias that shifts the decision boundary. The threshold is no longer a separate parameter set by hand. It is absorbed into the bias and can be adjusted along with the weights.
-
-**A learning rule.** This is the key piece. Instead of an engineer deciding what the weights should be, the model adjusts its own weights based on its mistakes. When it gets an answer wrong, it changes the weights in the direction that would have produced the correct answer. When it gets an answer right, it leaves the weights alone.
-
-These three changes transform the McCulloch-Pitts neuron from a hand-designed logic gate into a machine that learns from data. This is exactly what Rosenblatt did. Let me build it step by step.
+**A learning rule.** The model adjusts its own weights from its mistakes. When an answer is wrong, the weights move in the direction that would have made it right. When it is right, they stay put.
 
 ## The Perceptron Architecture
 
-With variable weights and a bias, the model takes a vector of real-valued inputs, multiplies each by its corresponding weight, sums the results, adds the bias, and applies a step function:
+The model multiplies each real-valued input by its weight, sums the results, adds the bias and applies a step function:
 
-```
+```text
 z = w1*x1 + w2*x2 + ... + wn*xn + b
 y = 1  if z >= 0
 y = 0  if z < 0
@@ -42,12 +31,12 @@ y = 0  if z < 0
 
 In vector notation:
 
-```
+```text
 z = w . x + b
 y = step(z)
 ```
 
-The step function is the simplest possible activation: output 1 for non-negative inputs, 0 for negative inputs. It preserves the all-or-nothing firing behavior from biology, but now the decision of whether to fire depends on a weighted sum rather than a simple count. I have gone from counting active inputs to computing a weighted combination of them.
+The step function keeps the all-or-nothing firing of the biological neuron, but the decision now depends on a weighted sum instead of a count.
 
 <svg viewBox="0 0 480 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Perceptron architecture showing inputs multiplied by variable weights, summed with a bias, passed through a step function to produce a binary output, with an error feedback loop that adjusts the weights during learning." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Perceptron architecture with learning feedback loop</title>
@@ -123,15 +112,15 @@ The step function is the simplest possible activation: output 1 for non-negative
   <text x="98" y="42" fill="#22d3ee" font-family="monospace" font-size="8" text-anchor="middle">variable</text>
 </svg>
 
-*Figure 1: The perceptron architecture. Each input is multiplied by its own variable weight (cyan edges), summed with a bias, and passed through a step function. The output is compared to the target. When wrong, the error (red) feeds back to adjust the weights. This feedback loop is the learning mechanism that McCulloch-Pitts lacked.*
+*Figure 1: The perceptron architecture. Each input is multiplied by its own weight (cyan edges), summed with a bias, and passed through a step function. The output is compared with the target. When it is wrong, the error (red) feeds back to adjust the weights. This feedback loop is what the McCulloch-Pitts model lacked.*
 
 ## The Learning Algorithm
 
-Now I have an architecture with adjustable weights, but I still need a rule for adjusting them. The algorithm Rosenblatt devised is remarkably simple. Start with random weights. For each training example, compute the output. If the output is wrong, adjust the weights in the direction that would have produced the correct answer. If the output is right, do nothing. Repeat.
+For each training example, compute the output. If it is wrong, move the weights toward the correct answer. If it is right, do nothing. Repeat.
 
-```
-Initialize weights w and bias b to small random values
-Set learning rate eta (typically 0.1 to 1.0)
+```text
+Initialize weights w and bias b to zero (or small random values)
+Set learning rate eta > 0
 
 For each training example (x, t) where t is the target:
     1. Compute output:  y = step(w . x + b)
@@ -142,17 +131,17 @@ For each training example (x, t) where t is the target:
 Repeat until all examples are classified correctly
 ```
 
-When the output matches the target (`e = 0`), the weights do not change. When the output is wrong, one of two things happens:
+When the output matches the target (`e = 0`), nothing changes. Otherwise there are two cases:
 
-**Missed positive** (`t = 1` but `y = 0`): The error is `e = 1`. The update adds `eta * x` to the weights. This makes the weighted sum larger for this input pattern on the next pass, pushing the output toward 1.
+**Missed positive** (`t = 1` but `y = 0`): `e = 1`, so the update adds `eta * x` to the weights and `eta` to the bias. The weighted sum for this input gets larger, pushing the output toward 1.
 
-**False positive** (`t = 0` but `y = 1`): The error is `e = -1`. The update subtracts `eta * x` from the weights. This makes the weighted sum smaller for this input pattern, pushing the output toward 0.
+**False positive** (`t = 0` but `y = 1`): `e = -1`, so the update subtracts `eta * x` and `eta`. The weighted sum for this input gets smaller, pushing the output toward 0.
 
-The learning rate `eta` controls step size. Larger values mean faster convergence but risk overshooting. Smaller values converge more smoothly but take longer. For the perceptron, the convergence theorem guarantees convergence regardless of learning rate (as long as it is positive), so the choice affects speed, not correctness.
+For a perceptron the learning rate does not affect correctness: the convergence theorem below holds for any positive `eta`. Starting from zero weights it has no effect at all, because it only scales `w` and `b` together and the sign of `z` never changes.
 
 ### Worked Example: Learning AND
 
-I want to see this work concretely. The McCulloch-Pitts post required me to hand-design AND with a threshold of 2 and two equal +1 inputs. Now let me see if the perceptron can find a solution on its own.
+The M-P version of AND was hand-designed: two +1 inputs and a threshold of 2. Here the perceptron has to find its own solution.
 
 Training data:
 
@@ -167,7 +156,7 @@ Initialize: `w1 = 0, w2 = 0, b = 0, eta = 1`
 
 **Epoch 1:**
 
-```
+```text
 (0,0) target 0:  z = 0*0 + 0*0 + 0 = 0   y = 1   e = -1
     w1 = 0 + (-1)*0 = 0    w2 = 0 + (-1)*0 = 0    b = 0 + (-1) = -1
 
@@ -181,11 +170,11 @@ Initialize: `w1 = 0, w2 = 0, b = 0, eta = 1`
     w1 = 0 + 1*1 = 1    w2 = 0 + 1*1 = 1    b = -1 + 1 = 0
 ```
 
-After epoch 1: `w1 = 1, w2 = 1, b = 0`. Not converged yet, since (0,0) gives z = 0, which maps to y = 1 (false positive).
+After epoch 1: `w1 = 1, w2 = 1, b = 0`. Not converged, since (0,0) gives z = 0, which maps to y = 1.
 
 **Epoch 2:**
 
-```
+```text
 (0,0) target 0:  z = 1*0 + 1*0 + 0 = 0   y = 1   e = -1
     w1 = 1    w2 = 1    b = 0 + (-1) = -1
 
@@ -201,47 +190,45 @@ After epoch 1: `w1 = 1, w2 = 1, b = 0`. Not converged yet, since (0,0) gives z =
 
 After epoch 2: `w1 = 2, w2 = 1, b = -1`. Still not converged.
 
-I will spare the remaining epochs. The algorithm keeps correcting its mistakes, and because AND is linearly separable, it is guaranteed to stop. After 6 epochs it settles on `w1 = 2, w2 = 1, b = -3`:
+The remaining epochs go the same way. The weights reach `w1 = 2, w2 = 1, b = -3` during epoch 5, and epoch 6 is the first pass with no errors:
 
-```
+```text
 (0,0): 2*0 + 1*0 - 3 = -3 < 0  -> y = 0  correct
 (0,1): 2*0 + 1*1 - 3 = -2 < 0  -> y = 0  correct
 (1,0): 2*1 + 1*0 - 3 = -1 < 0  -> y = 0  correct
 (1,1): 2*1 + 1*1 - 3 =  0 >= 0 -> y = 1  correct
 ```
 
-It is not the symmetric solution a human would pick (`w1 = 1, w2 = 1, b = -1.5` also works), but it is correct, and the perceptron found it automatically. No hand-design. That is the breakthrough.
+It is not the symmetric solution a person would pick (`w1 = 1, w2 = 1, b = -1.5` also works), but it is correct and nobody designed it.
 
 ## The Perceptron Convergence Theorem
 
-The worked example shows the algorithm working, but does it always work? Rosenblatt claimed convergence for linearly separable data, and the formal proof was later provided by [Novikoff in 1962](https://cs.uwaterloo.ca/~y328yu/classics/novikoff.pdf):
+Rosenblatt and his collaborators proved that this procedure always works on separable data. The short proof usually cited is [Novikoff's, from 1962](https://cs.uwaterloo.ca/~y328yu/classics/novikoff.pdf):
 
-**If the training data is linearly separable, the perceptron learning algorithm is guaranteed to converge to a correct solution in a finite number of steps.**
+**If the training data is linearly separable, the perceptron learning algorithm makes only a finite number of updates before it classifies every example correctly.**
 
-The proof sketch:
+The proof sketch, with the bias folded into the weights as an extra input fixed at 1, `eta = 1` and weights starting at zero:
 
-1. Assume a correct weight vector `w*` exists that correctly classifies all training data with some margin.
-2. After each misclassification update, the dot product `w . w*` increases by at least a fixed positive amount (progress toward the solution).
-3. After each update, the squared norm `||w||^2` increases by at most a bounded amount (the step size is limited).
-4. Since `w . w*` grows linearly and `||w||` grows at most as the square root of the number of updates, the cosine of the angle between `w` and `w*` eventually reaches 1. But cosine is bounded by 1, so the number of updates must be finite.
+1. Assume a unit-length weight vector `w*` classifies every training example correctly with margin at least `gamma > 0`.
+2. Each update on a misclassified example increases `w . w*` by at least `gamma`. After `k` updates, `w . w* >= k * gamma`.
+3. Each update increases `||w||^2` by at most `R^2`, where `R` is the largest input norm. (The cross term is never positive, because updates only happen on mistakes.) After `k` updates, `||w|| <= sqrt(k) * R`.
+4. Since `w*` has unit length, `w . w* <= ||w||`. So `k * gamma <= sqrt(k) * R`, which bounds `k`.
 
-The bound on the number of updates is:
+The bound is:
 
-```
+```text
 number of updates <= (R / gamma)^2
 ```
 
-Where `R` is the maximum norm of any training input and `gamma` is the margin of the optimal weight vector. Larger margin means fewer updates needed. Smaller margin means the algorithm has to work harder.
+A larger margin means fewer updates. A smaller margin means more.
 
-The critical condition is **linear separability**. If the data can be perfectly separated by a hyperplane (a line in 2D, a plane in 3D, a hyperplane in higher dimensions), the perceptron will find it. If the data is not linearly separable, the algorithm never converges. It oscillates forever, adjusting weights back and forth without settling. That condition will become very important shortly.
+The condition that matters is **linear separability**. If a hyperplane (a line in 2D, a plane in 3D) separates the two classes perfectly, the perceptron finds one. If not, the algorithm never converges. The weights cycle indefinitely without settling.
 
 ## Geometric Interpretation: Decision Boundaries
 
-To understand what the convergence theorem is really saying, I need to think about what the perceptron computes geometrically.
+The perceptron outputs `y = step(w . x + b)`. The boundary between y = 1 and y = 0 is the set of points where `w . x + b = 0`. In two dimensions that is a line, in three a plane, in general a **hyperplane**.
 
-The perceptron outputs `y = step(w . x + b)`. The boundary between "fire" (y = 1) and "don't fire" (y = 0) is the set of points where `w . x + b = 0`. In two dimensions, this equation defines a line. In three dimensions, a plane. In general, a **hyperplane**.
-
-The weight vector `w` is perpendicular to this hyperplane. It points toward the "positive" side (where y = 1). The bias `b` shifts the hyperplane toward or away from the origin. So what the perceptron is really doing during training is searching for the orientation and position of a hyperplane that correctly separates the two classes.
+The weight vector `w` is perpendicular to this hyperplane and points toward the side where y = 1. The bias `b` shifts the hyperplane toward or away from the origin. Training is a search for the orientation and position of a hyperplane that separates the two classes.
 
 <svg viewBox="0 0 460 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two-dimensional scatter plot showing class 0 points (red circles) and class 1 points (green filled circles) separated by an animated decision boundary line that rotates during training until it correctly separates the classes." style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Perceptron decision boundary in 2D: the boundary rotates during training until it separates the two classes</title>
@@ -294,15 +281,13 @@ The weight vector `w` is perpendicular to this hyperplane. It points toward the 
   <text x="350" y="219" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">correctly separated</text>
 </svg>
 
-*Figure 2: The perceptron's decision boundary in 2D. Each weight update rotates the line. For a missed positive, the boundary rotates to include the missed point. For a false positive, it rotates to exclude it. The weight vector (yellow, dashed) is always perpendicular to the boundary, pointing toward the class-1 region. The convergence theorem guarantees that if a separating line exists, the algorithm will find it.*
+*Figure 2: The perceptron's decision boundary in 2D. Each weight update rotates and shifts the line. For a missed positive, the boundary moves to include the missed point. For a false positive, it moves to exclude it. The weight vector (yellow, dashed) is always perpendicular to the boundary, pointing toward the class-1 region.*
 
-Every time the perceptron makes an error, the weight update rotates and shifts the decision boundary. The convergence theorem says that if a correct boundary exists, the algorithm reaches it in finite steps. But what if no correct boundary exists? What if the problem requires a decision boundary that is not a straight line?
+The theorem covers the case where a correct boundary exists. It says nothing useful when the problem needs a boundary that is not a straight line.
 
 ## The XOR Problem
 
-This is where the perceptron breaks. Consider the XOR (exclusive or) function.
-
-XOR outputs 1 when exactly one input is 1:
+XOR (exclusive or) outputs 1 when exactly one input is 1:
 
 | x1 | x2 | XOR |
 |-----|-----|-----|
@@ -311,7 +296,7 @@ XOR outputs 1 when exactly one input is 1:
 | 1  | 0   | 1   |
 | 1  | 1   | 0   |
 
-In the McCulloch-Pitts post, I built XOR from a network of hand-designed neurons: AND, OR, and NOT composed together. A single M-P neuron could not compute it either. But now I have a learning rule. Can the perceptron learn XOR? The answer is no, and the proof is geometric. I can see it by plotting the four points:
+A single M-P neuron could not compute XOR. I built it from a hand-designed network of AND, OR and NOT. A single perceptron cannot learn it either, and plotting the four points shows why:
 
 <svg viewBox="0 0 460 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side-by-side comparison of XOR data (not linearly separable, no single line can separate the classes) and AND data (linearly separable, a single line correctly separates the classes)." style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>XOR is not linearly separable: the class-1 points sit on opposite corners, making it impossible for a single line to separate them. AND is linearly separable.</title>
@@ -362,68 +347,61 @@ In the McCulloch-Pitts post, I built XOR from a network of hand-designed neurons
   <line x1="370" y1="45" x2="435" y2="200" stroke="#4ade80" stroke-width="2"/>
 </svg>
 
-*Figure 3: XOR vs AND. The AND function is linearly separable: a single line cleanly divides the class-1 point (top right) from the class-0 points. XOR is not: the class-1 points (top left, bottom right) sit on opposite corners, and no single line can separate them from the class-0 points (bottom left, top right). The dashed line rotates to show that every possible orientation misclassifies at least one point.*
+*Figure 3: XOR vs AND. AND is linearly separable: one line divides the class-1 point (top right) from the class-0 points. XOR is not: the class-1 points (top left, bottom right) sit on opposite corners, and no single line separates them from the class-0 points (bottom left, top right). The dashed line sweeps through orientations, each of which misclassifies at least one point.*
 
-The class-1 points (0,1) and (1,0) sit on opposite corners. The class-0 points (0,0) and (1,1) sit on the other two corners. No single straight line can put the 1s on one side and the 0s on the other.
+The algebra says the same thing. For the correct outputs I need:
 
-The algebraic proof is equally clean. For the perceptron to produce the correct outputs, I need:
-
-```
+```text
 (0,0) -> 0:  w1*0 + w2*0 + b < 0       =>  b < 0
 (0,1) -> 1:  w1*0 + w2*1 + b >= 0       =>  w2 >= -b
 (1,0) -> 1:  w1*1 + w2*0 + b >= 0       =>  w1 >= -b
 (1,1) -> 0:  w1*1 + w2*1 + b < 0        =>  w1 + w2 < -b
 ```
 
-From constraints 2 and 3: `w1 >= -b` and `w2 >= -b`. Adding these: `w1 + w2 >= -2b`. Since `b < 0`, we know `-b > 0`, so `-2b > 0`, and therefore `w1 + w2 > 0`.
-
-But constraint 4 says `w1 + w2 < -b`. Since `-b > 0`, this says `w1 + w2` is positive, which is consistent so far. The contradiction: `w1 + w2 >= -2b` (from constraints 2+3) but also `w1 + w2 < -b` (constraint 4). This requires `-2b <= w1 + w2 < -b`, which means `-2b < -b`, which means `-b < 0`, which means `b > 0`. But constraint 1 says `b < 0`. Contradiction.
-
-No values of `w1`, `w2`, and `b` satisfy all four constraints simultaneously. A single perceptron cannot compute XOR.
+Adding constraints 2 and 3 gives `w1 + w2 >= -2b`. Constraint 4 says `w1 + w2 < -b`. Together they require `-2b < -b`, which means `b > 0`. Constraint 1 says `b < 0`. No values of `w1`, `w2` and `b` satisfy all four, so a single perceptron cannot compute XOR.
 
 ## The Obvious Fix and the Real Problem
 
-The fix for XOR is conceptually obvious to me: add another layer of neurons. In the previous post, I built XOR from a network of McCulloch-Pitts neurons by composing AND, OR, and NOT gates. The same idea applies here. If I stack perceptrons into layers, with the outputs of one layer feeding as inputs to the next, the network can learn nonlinear decision boundaries. This architecture, multiple layers of perceptrons, is called a **multilayer perceptron** (MLP).
+The fix is to add a layer. Just as XOR falls out of composing M-P gates, stacking perceptrons so that one layer's outputs feed the next gives nonlinear decision boundaries. This is a **multilayer perceptron** (MLP).
 
-Rosenblatt knew this too. He did not just suggest the idea in passing. He spent years working on it.
+Rosenblatt knew this, and he worked on it for years.
 
 ## Rosenblatt's Multi-Layer Research
 
-In 1962, Rosenblatt published *Principles of Neurodynamics*, a comprehensive treatment of perceptron theory that went far beyond the 1958 paper. A large portion of the book is dedicated to multi-layer perceptron architectures and the problem of training them.
+*Principles of Neurodynamics* (1962) goes well beyond the 1958 paper, and much of it concerns multi-layer architectures and how to train them.
 
-He explored several approaches. In his terminology, a multi-layer perceptron had three types of units: **S-units** (sensory inputs), **A-units** (association units in the hidden layer), and **R-units** (response units at the output). The S-units fed into A-units, which fed into R-units. The question was always the same: how do the A-unit connections learn?
+In his terminology a perceptron has three types of unit: **S-units** (sensory inputs), **A-units** (association units, the hidden layer) and **R-units** (response units, the output). S-units feed A-units, which feed R-units. The recurring question was how the connections into the A-units should learn.
 
-His most practical approach was to fix the hidden layer connections randomly and only train the output layer weights. The S-to-A connections were set at initialization and never changed. Only the A-to-R connections (the output layer) were adjusted by the perceptron learning rule. This worked because the output layer had targets. The random hidden layer acted as a fixed feature transformation, projecting the inputs into a different space where the output layer's linear decision boundary might succeed. For some problems, it did. The random projection happened to produce a representation that was linearly separable at the output. For others, it did not. And there was no way to improve the hidden layer when it failed. The A-unit connections were frozen at whatever random values they started with.
+The design that worked fixed the S-to-A connections at random and trained only the A-to-R weights with the perceptron rule. The output layer has targets, so the rule applies. The random hidden layer acts as a fixed feature transformation, projecting the inputs into a space where a linear boundary at the output might succeed. For some problems the projection happened to be linearly separable. For others it was not, and there was no way to improve the hidden layer when it failed.
 
-Rosenblatt understood the core issue clearly. The perceptron learning rule works by comparing the output to the target and adjusting the weights accordingly. But in a multi-layer network, how do I adjust the weights in the first layer? Those neurons do not have targets. They produce intermediate representations that feed into the next layer, and there is no direct way to know what those intermediate values should be. If the output neuron gets the wrong answer, which hidden neuron is responsible? Should a hidden unit's weight go up or down? By how much? The learning rule has no mechanism for assigning credit (or blame) to neurons that are not directly connected to the output.
+The perceptron rule compares the output with the target and adjusts the weights that feed that output. Hidden neurons have no targets. If the output is wrong, the rule cannot say which hidden neuron is responsible, or whether its weights should go up or down, or by how much.
 
-This is the **credit assignment problem**. Rosenblatt could build multi-layer networks. He could not train them. He tried. He spent years trying. He never found a solution that propagated learning into the hidden layers.
+This is the **credit assignment problem**. Rosenblatt could build multi-layer networks: the book covers series-coupled, cross-coupled and back-coupled designs. It even describes a heuristic "back-propagating error correction procedure" for adjusting the S-to-A connections. That was not the gradient method now called backpropagation, and he never found a general, reliable way to train hidden layers.
 
 ## Minsky, Papert, and the End of an Era
 
-In 1969, Marvin Minsky and Seymour Papert published [*Perceptrons*](https://direct.mit.edu/books/monograph/3132/PerceptronsAn-Introduction-to-Computational), a rigorous mathematical analysis of what single-layer perceptrons can and cannot compute. Their analysis went beyond XOR. They showed that single-layer perceptrons cannot compute:
+In 1969, Marvin Minsky and Seymour Papert published [*Perceptrons*](https://direct.mit.edu/books/monograph/3132/PerceptronsAn-Introduction-to-Computational), a mathematical analysis of what a perceptron in Rosenblatt's simple form can compute: one layer of adjustable weights on top of fixed feature detectors, each of which looks at only part of the input. The results go beyond XOR. For example:
 
-- **Parity functions**: determining whether an odd or even number of inputs are active (XOR is the 2-input case)
-- **Connectedness**: determining whether a pattern on a grid forms a single connected region
-- **Symmetry detection**: determining whether a pattern is symmetric
+- **Parity** (is the number of active inputs odd?): at least one feature detector must be connected to every input. XOR is the two-input case.
+- **Connectedness** (does the pattern form a single connected region?): cannot be decided when each detector sees only a patch of bounded diameter, or only a bounded number of points.
 
-These are not exotic edge cases. Many real-world classification problems require detecting relationships between inputs that cannot be captured by a single hyperplane.
+These are global properties of the input, and a perceptron built from local detectors cannot compute them however its weights are set.
 
-Their book was careful to note that multi-layer networks could solve these problems. But they expressed skepticism that anyone would find a practical learning algorithm for them:
+The book proved nothing about multi-layer networks with learned hidden units, and its authors knew that layered networks could represent these functions. What they doubted was that anyone would find a learning procedure for them with the perceptron's guarantees:
 
-> "The perceptron has shown itself worthy of study despite (and even because of) its severe limitations. It has many features to attract attention: its linearity; its intriguing learning theorem; its clear paradigmatic simplicity as a kind of parallel computation. There is no reason to suppose that any of these virtues carry over to the many-layered version."
+> "The perceptron has shown itself worthy of study despite (and even because of!) its severe limitations. It has many features to attract attention: its linearity; its intriguing learning theorem; its clear paradigmatic simplicity as a kind of parallel computation. There is no reason to suppose that any of these virtues carry over to the many-layered version. Nevertheless, we consider it to be an important research problem to elucidate (or reject) our intuitive judgment that the extension is sterile."
 
-That skepticism landed on top of a problem Rosenblatt had been working on for over a decade without solving. He had no multi-layer learning algorithm. Minsky and Papert had just proved the single-layer model was fundamentally limited. The combination was devastating.
+That is a stated intuition, not a theorem. It landed on a problem Rosenblatt had not solved: he had no multi-layer learning algorithm, and the single-layer model now had proven limits.
 
-On July 11, 1971, Frank Rosenblatt died in a boating accident on Chesapeake Bay. He was 43 years old. He never saw the solution to the problem he spent the last decade of his life working on.
+On July 11, 1971, his 43rd birthday, Rosenblatt died in a boating accident on Chesapeake Bay. He did not see the problem solved.
 
-Research funding for neural networks collapsed. The U.S. government and military, which had been significant funders of perceptron research, redirected AI spending toward symbolic AI: rule-based systems, expert systems, logical reasoning. Academic researchers moved on. PhD students were advised to avoid neural networks. With the field's most prominent advocate dead and its theoretical limitations formally proven, neural networks entered what is now called the AI winter. The period lasted from roughly 1969 to the mid-1980s.
+Funding for neural network research dried up. The U.S. government and military, which had paid for much of the perceptron work, put their AI money into symbolic approaches: rule-based systems and logical reasoning, and later expert systems. Most researchers moved on. This neural network winter ran from roughly 1969 to the mid-1980s. It is often folded into the "first AI winter", though that term usually refers to the broader funding cuts of the mid-1970s.
 
-The cause was not XOR itself. XOR was just the clearest demonstration of a deeper problem: the perceptron learning rule could not train multi-layer networks, and single-layer networks could not solve interesting problems. The field was stuck between an architecture that was too simple and a learning algorithm that could not scale.
+XOR itself was not the cause. It was the clearest demonstration of the real problem: single-layer networks could not solve interesting problems, and the perceptron rule could not train multi-layer ones.
 
-The irony is that the solution was already emerging. Paul Werbos described backpropagation in his 1974 PhD thesis [*Beyond Regression*](https://gwern.net/doc/ai/nn/1974-werbos.pdf), providing exactly the multi-layer learning algorithm that solved the credit assignment problem. But Werbos's work went largely unnoticed. It took until 1986, when David Rumelhart, Geoffrey Hinton, and Ronald Williams published their landmark paper [*Learning Representations by Back-Propagating Errors*](https://www.nature.com/articles/323533a0) demonstrating backpropagation on multi-layer networks, for the field to revive.
+The solution was already emerging. Paul Werbos described the method in his 1974 PhD thesis [*Beyond Regression*](https://gwern.net/doc/ai/nn/1974-werbos.pdf), and it went largely unnoticed. The field revived in 1986, when David Rumelhart, Geoffrey Hinton and Ronald Williams published [*Learning Representations by Back-Propagating Errors*](https://www.nature.com/articles/323533a0), demonstrating backpropagation on multi-layer networks.
 
-The perceptron was vindicated, not as a complete solution, but as the foundation. Everything that came after builds on the principles Rosenblatt introduced: variable weights, learned representations, error-driven updates. The missing piece was a way to propagate that error backward through multiple layers. That is the next post.
+What Rosenblatt introduced survived as the foundation: variable weights and error-driven updates. The missing piece was a way to propagate the error backward through the layers.
 
 ## McCulloch-Pitts vs. Perceptron: What Changed
 
@@ -437,11 +415,11 @@ The perceptron was vindicated, not as a complete solution, but as the foundation
 | Convergence guarantee | N/A | Yes, for linearly separable data |
 | Limitation | No learning | Only linearly separable problems |
 
-Starting from the McCulloch-Pitts model, I kept the core structure (inputs, summation, threshold activation, binary output) and replaced every fixed element with a learnable one. That single conceptual shift, from hand-designed to data-driven, is the dividing line between computation and learning. It is exactly what Rosenblatt did.
+The structure is the same (inputs, summation, threshold activation, binary output). Every fixed element became a learnable one.
 
 ## The Perceptron in Code
 
-Everything I have built reduces to three Python functions. `perceptron()` computes the forward pass (the model itself), `learn()` applies the update rule to a single example (the novelty Rosenblatt added), and `train()` runs the full learning loop:
+All of this is three Python functions. `perceptron()` is the forward pass, `learn()` applies the update rule to one example, and `train()` runs the loop:
 
 ```python
 def perceptron(x, w, b):
@@ -483,7 +461,7 @@ data = [[0,0], [0,1], [1,0], [1,1]]
 w, b = train(data, targets=[0, 0, 0, 1])
 ```
 
-```
+```text
 Converged after 6 epochs
 ```
 
@@ -492,7 +470,7 @@ for x in data:
     print(f"  {x} -> {perceptron(x, w, b)}")
 ```
 
-```
+```text
   [0, 0] -> 0
   [0, 1] -> 0
   [1, 0] -> 0
@@ -505,35 +483,29 @@ OR also converges:
 w, b = train(data, targets=[0, 1, 1, 1])
 ```
 
-```
+```text
 Converged after 4 epochs
 ```
 
-XOR never converges:
+XOR never converges. There is no convergence message, and the loop runs all 1000 epochs:
 
 ```python
 w, b = train(data, targets=[0, 1, 1, 0], max_epochs=1000)
-```
 
-```
-(no convergence message -- the loop runs all 1000 epochs)
-```
-
-```python
 for x in data:
     print(f"  {x} -> {perceptron(x, w, b)}")
 ```
 
-```
+```text
   [0, 0] -> 1
   [0, 1] -> 1
   [1, 0] -> 0
   [1, 1] -> 0
 ```
 
-At least one point is always wrong. The algorithm oscillates, adjusting the weights to fix one error only to create another. This is the convergence theorem in reverse: XOR is not linearly separable, so the algorithm cannot settle.
+At least one point is always wrong. Fixing one error creates another, because XOR is not linearly separable.
 
-The architecture fix is straightforward. Stack perceptrons into layers:
+The architectural fix is to stack perceptrons into layers:
 
 ```python
 def mlp(x, hidden_weights, hidden_biases, output_weights, output_bias):
@@ -545,11 +517,11 @@ def mlp(x, hidden_weights, hidden_biases, output_weights, output_bias):
 Hand-wired, it solves XOR:
 
 ```python
-# Hidden layer: neuron 1 computes OR-like, neuron 2 computes NAND-like
+# Hidden layer: neuron 1 computes OR, neuron 2 computes NAND
 hidden_w = [[1, 1], [-1, -1]]
 hidden_b = [-0.5, 1.5]
 
-# Output layer: AND-like on hidden outputs
+# Output layer: AND of the hidden outputs
 output_w = [1, 1]
 output_b = -1.5
 
@@ -557,15 +529,11 @@ for x in data:
     print(f"  {x} -> {mlp(x, hidden_w, hidden_b, output_w, output_b)}")
 ```
 
-```
+```text
   [0, 0] -> 0
   [0, 1] -> 1
   [1, 0] -> 1
   [1, 1] -> 0
 ```
 
-XOR solved. But I had to set every weight by hand, just like McCulloch-Pitts. The `train()` function cannot find these weights because `learn()` computes `error = target - output`. For the output neuron, the target is known. For the hidden neurons, there is no target. What should the OR-like neuron output for input (1,1)? What should the NAND-like neuron output for input (0,1)? The learning rule has no way to answer these questions. That is the credit assignment problem, expressed in code. The solution is the subject of the next post.
-
-## Key Takeaways
-
-I started where the McCulloch-Pitts post left off: a model that computes but cannot learn. Following Rosenblatt's reasoning, I replaced equal contributions with variable weights, the fixed threshold with a learnable bias, and hand-design with an error-driven update rule. The convergence theorem guaranteed that if a solution exists (if the data is linearly separable), the algorithm finds it. But linear separability is a hard constraint. XOR, parity, connectedness, and most real-world problems require decision boundaries that a single hyperplane cannot express. The fix, stacking perceptrons into multiple layers, was architecturally obvious. Rosenblatt knew it. He spent years on it in *Principles of Neurodynamics*, trying random hidden projections, series-coupled networks, and other multi-layer designs. None of them solved the fundamental problem: his learning rule could not assign credit to neurons that were not directly connected to the output. Minsky and Papert formalized the single-layer limitations. Rosenblatt died in 1971 without solving the multi-layer training problem. The field froze for over a decade. The solution, a way to propagate error backward through every layer of a deep network, is the subject of the next post.
+But I set every weight by hand, as with McCulloch-Pitts. `train()` cannot find these weights because `learn()` computes `error = target - output`. For the output neuron the target is known. For the hidden neurons there is none, so the rule has nothing to compute. That is the credit assignment problem in code. Its solution, backpropagation, is covered in [Deep Networks and the Learning Problem](/writing/deep-networks-and-the-learning-problem/).
