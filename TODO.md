@@ -13,12 +13,49 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
+## Article review: for Chase to confirm
+
+All 24 articles were edited for accuracy, brevity and fit. These are the changes that go beyond a correction and need your say.
+
+Changes to what you say you did
+- [ ] Sandboxing: you wrote that you deny `ptrace`, `mount`, `keyctl` and the BPF syscalls. Docker's default profile already blocks three of those, so the text now keeps `ptrace` only. If your profile denies more, list it.
+- [ ] Inference engines: the float16 overflow is now described as something you saw on MPS and not on CUDA. Confirm you tested on CUDA.
+- [ ] Life of a Token: the layer ranges for what each layer contributes come from your own tracing and are kept, marked approximate.
+
+New text that was not yours
+- [ ] Attention: a new paragraph on Luong attention, and one sentence in the lookup analogy.
+- [ ] Prompt injection: a sentence crediting Simon Willison with the term (September 2022).
+- [ ] Detecting prompt injection: a worked base-rate example.
+- [ ] Deep networks: two sentences on seed sensitivity (the 2-2-1 network failed on 17 of 30 seeds), and a mention of Linnainmaa (1970).
+- [ ] Transformer: a few added facts (base model sizes, which models use learned positions, the Kaplan and Chinchilla scaling advice).
+- [ ] Building Effective Agents: two points from the essay that you had not included.
+- [ ] Evaluation harnesses: checking the test file is unchanged, and gating on a drop beyond run-to-run noise.
+- [ ] Perceptron: a sentence on Rosenblatt's "back-propagating error correction procedure", which could not be confirmed.
+
+Code that was changed
+- [ ] Foundation models: the RLHF and PPO snippet was rewritten, and the fine-tuning loss now shifts labels by one position.
+- [ ] MCP: the TypeScript now compiles under strict mode and sets `isError`; setup steps were added.
+- [ ] Agent loop: an iterations counter was added, the stop message is now printed, and `grep` options were reordered. "200 lines" became "about 300", since the code is 299.
+- [ ] Agent platform: the retry loop now increments its counter.
+- [ ] Azure Container Registry: the image path in `az acr run` and the Flask host and port were fixed, so screenshot 4 no longer matches the code.
+- [ ] AKS: both Terraform outputs are now marked sensitive.
+- [ ] Prompt injection: the wrapper now strips the closing marker from untrusted content.
+
+Opinions and estimates
+- [ ] Opinions now marked as yours: attention as "the most important architectural idea", and "most production agents should be workflows".
+- [ ] Foundation models: the timeline and cost figures are unsourced and are labelled as your rough estimates. Confirm or cut.
+- [ ] Removed as unsourced: "the majority of attacks are low-effort", "a 7B model on curated data beats a 70B model on noisy data", and perplexity of 5 to 8.
+
+Other
+- [ ] Title changed: "Introducing DeepSeekR1" is now "Introducing DeepSeek-R1".
+- [ ] DeepSeek article: its three images are DeepSeek's own or other published figures, kept with attribution. Confirm you are happy to reuse them.
+- [ ] Figures in the five neural network articles were drawn for a dark site and still have dark backgrounds.
+- [ ] Possible gap, left alone: the sandboxing threat table lists secrets in environment variables but no control addresses it. In detecting prompt injection, `injection_score` fails on an empty exemplar list.
+
 ## Needed from Chase
 
 - [ ] Substack address: the site uses `cdovey.substack.com`. Your Substack profile is already `@chasedovey`; consider changing the publication address to match, then update `substack` in `src/site.ts`.
 - [ ] YouTube and Google Scholar links (`links`)
-- [ ] Review the 24 imported articles. Five were left out as drafts or announcements: see the list below.
-- [ ] The three articles imported from Medium include images from the original posts; check you have the right to reuse each one.
 - [ ] Tag repos on GitHub with `showcase` (and `featured`), and give each a description. Then delete the hand-added Repo lines from `works`.
 - [ ] YouTube channel ID and podcast feed address (`sources`).
 

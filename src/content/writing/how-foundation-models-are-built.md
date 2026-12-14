@@ -1,14 +1,11 @@
 ---
 title: "How Foundation Models Are Built"
-description: "A technical walkthrough of building a foundation model - from architecture decisions and dataset curation to pretraining, supervised fine-tuning, and RLHF. With concrete examples at every stage."
+description: "The pipeline behind a foundation model: architecture choices, dataset curation, tokenizer training, pretraining, supervised fine-tuning, and RLHF or DPO."
 date: 2026-03-11
-source: "cdovey.dev"
 ---
-## Introduction
+After building an [inference engine](/writing/how-llm-inference-engines-work/) and tracing [every operation inside a transformer](/writing/life-of-a-token-inside-an-llm/), I understood the forward pass. I did not understand how the weights get made: how an empty `nn.Module` and a pile of internet text become a model that can write code and answer questions.
 
-After building an [inference engine](/writing/how-llm-inference-engines-work/) and tracing [every operation inside a transformer](/writing/life-of-a-token-inside-an-llm/), the next question was obvious: how are these models actually *made*? Not the forward pass - I understood that. But the entire pipeline: how do you go from an empty `nn.Module` and a pile of internet text to a model that can reason about code, answer questions about history, and write poetry?
-
-I spent weeks reading training papers (LLaMA, Chinchilla, InstructGPT), studying open-source training codebases, and putting together a complete picture of the process. This post is that picture - every stage from architecture selection to RLHF alignment, with the technical details that papers often gloss over.
+I spent a few weeks reading training papers (LLaMA, Chinchilla, InstructGPT) and open-source training codebases. This is the picture I put together, stage by stage.
 
 ```mermaid
 graph LR
@@ -21,29 +18,29 @@ graph LR
     G --> H[Deployment]
 ```
 
-## Stage 1: Architecture Decisions
+## Stage 1: Architecture decisions
 
-### Why Decoder-Only Transformers Won
+### Why decoder-only transformers won
 
-This was the first thing I wanted to understand - why did the entire industry converge on decoder-only? The original 2017 Transformer had an encoder and a decoder. Since then, three variants emerged:
+The original 2017 Transformer had an encoder and a decoder. Three variants followed:
 
-| Architecture | Examples | Use Case |
+| Architecture | Examples | Use case |
 |-------------|----------|----------|
 | Encoder-only | BERT, RoBERTa | Classification, embeddings |
 | Encoder-decoder | T5, BART | Translation, summarization |
 | Decoder-only | GPT, LLaMA, Claude | General text generation |
 
-Decoder-only won for foundation models because of a single property: **unified next-token prediction works for everything**. Classification, translation, summarization, code generation, reasoning - they all reduce to "predict the next token given context." One architecture, one training objective, infinite tasks.
+Decoder-only won for foundation models because of one property: next-token prediction covers everything. Classification, translation, summarization, code generation and reasoning all reduce to "predict the next token given the context", so one architecture and one training objective serve every task.
 
-The decoder-only transformer uses **causal (autoregressive) attention** - each token can only attend to tokens before it. This is what makes left-to-right generation possible.
+A decoder-only transformer uses causal (autoregressive) attention: each token attends only to the tokens before it. That is what makes left-to-right generation possible.
 
-### Choosing Model Dimensions
+### Choosing model dimensions
 
-A modern foundation model is defined by a handful of hyperparameters:
+A handful of hyperparameters define the model. These are Llama 3 8B's:
 
 ```python
 config = {
-    "vocab_size": 128_000,        # tokenizer vocabulary size
+    "vocab_size": 128_256,        # tokenizer vocabulary size
     "hidden_size": 4096,          # embedding and residual stream dimension
     "num_hidden_layers": 32,      # number of transformer blocks
     "num_attention_heads": 32,    # query heads
@@ -55,19 +52,17 @@ config = {
 }
 ```
 
-These numbers aren't arbitrary. They follow scaling laws.
+How big to make the model is a scaling-law question. The Chinchilla paper (Hoffmann et al., 2022) showed that for a fixed training compute budget, model size and training tokens should scale roughly equally. The rule of thumb that came out of it:
 
-**Chinchilla scaling laws** (Hoffmann et al., 2022) showed that for a fixed compute budget, you should scale model size and training tokens roughly equally. The relationship is approximately:
-
-```
+```text
 Optimal tokens ~ 20 * model_parameters
 ```
 
-So a 7B model wants ~140B tokens, a 70B model wants ~1.4T tokens. Training a large model on too little data wastes compute; training a small model on too much data also wastes compute. In practice, teams now overtrain beyond Chinchilla-optimal because inference cost (which scales with model size) matters more than training cost for widely deployed models. LLaMA 3 trained an 8B model on 15T tokens - roughly 100x the Chinchilla-optimal ratio.
+So a 7B model wants about 140B tokens and a 70B model about 1.4T. That ratio minimizes loss per unit of training compute. In practice teams train small models far past it, because inference cost scales with model size and, for a widely deployed model, matters more than training cost. Llama 3 trained its 8B model on more than 15T tokens, roughly 100x the Chinchilla ratio.
 
-### Normalization: RMSNorm Over LayerNorm
+### Normalization: RMSNorm over LayerNorm
 
-Modern models use **RMSNorm** (Root Mean Square Normalization) instead of the original transformer's LayerNorm:
+Modern models use RMSNorm (root mean square normalization) instead of the original transformer's LayerNorm:
 
 ```python
 # LayerNorm: subtract mean, divide by std, scale + shift
@@ -78,17 +73,17 @@ def layer_norm(x, weight, bias, eps=1e-5):
 
 # RMSNorm: divide by RMS, scale only (no mean subtraction, no bias)
 def rms_norm(x, weight, eps=1e-5):
-    rms = x.pow(2).mean(dim=-1, keepdim=True).add(eps).rsqrt()
-    return x * rms * weight
+    inv_rms = x.pow(2).mean(dim=-1, keepdim=True).add(eps).rsqrt()
+    return x * inv_rms * weight
 ```
 
-RMSNorm drops the mean-centering step and the bias term. It's faster (fewer operations) and works just as well empirically. The `weight` vector is learned per-dimension, allowing the model to rescale each feature.
+RMSNorm drops the mean-centering step and the bias term. It is cheaper and works as well empirically. The `weight` vector is learned per dimension, so the model can rescale each feature.
 
-Modern models also use **pre-norm** placement (normalize before each sublayer) rather than the original post-norm. Pre-norm produces more stable gradients in deep networks.
+Modern models also use pre-norm placement (normalize before each sublayer) rather than the original post-norm. Pre-norm gives more stable gradients in deep networks.
 
-### Positional Encoding: RoPE
+### Positional encoding: RoPE
 
-Modern models use **Rotary Positional Embeddings (RoPE)** instead of learned or sinusoidal position embeddings. RoPE encodes position by rotating query and key vectors, making the attention score depend on relative position:
+Modern models use rotary positional embeddings (RoPE) instead of learned or sinusoidal position embeddings. RoPE rotates the query and key vectors by an angle proportional to position, so the attention score depends on relative position:
 
 ```python
 def precompute_rope(dim, max_seq, theta=500000.0):
@@ -98,25 +93,25 @@ def precompute_rope(dim, max_seq, theta=500000.0):
     return angles.cos(), angles.sin()
 ```
 
-RoPE has two key advantages: it generalizes to longer sequences than seen during training (with techniques like NTK-aware scaling), and it naturally captures relative position without adding parameters.
+RoPE captures relative position without adding parameters, and its context length can be stretched after training with tricks like NTK-aware scaling.
 
-The `theta` parameter controls the frequency base. Higher values (500K vs. the original 10K) spread the frequencies further apart, which helps with long-context generalization. This is why LLaMA 3 uses `rope_theta=500000`.
+`theta` is the frequency base. A higher base (500K against the original 10K) lengthens the slowest wavelengths, so positions stay distinguishable across a longer context. Llama 3 uses `rope_theta=500000`.
 
-### Attention: Grouped-Query Attention (GQA)
+### Attention: grouped-query attention (GQA)
 
-Standard multi-head attention gives each head its own Q, K, V projections. **GQA** shares K and V heads across multiple query heads:
+Standard multi-head attention gives each head its own Q, K and V projections. GQA shares each K/V head across several query heads:
 
-```
-Multi-Head Attention (MHA):  32 Q heads, 32 KV heads  (1:1)
+```text
+Multi-Head Attention (MHA):    32 Q heads, 32 KV heads  (1:1)
 Grouped-Query Attention (GQA): 32 Q heads, 8 KV heads   (4:1)
-Multi-Query Attention (MQA):  32 Q heads, 1 KV head    (32:1)
+Multi-Query Attention (MQA):   32 Q heads, 1 KV head    (32:1)
 ```
 
-GQA cuts KV cache memory by 4x (in the 4:1 case) with minimal quality loss. This directly translates to longer context windows and higher batch sizes during inference. LLaMA 2 70B and all LLaMA 3 models use GQA.
+In the 4:1 case GQA cuts KV cache memory by 4x with minimal quality loss, which buys longer context windows and larger batches at inference. Llama 2 70B and all Llama 3 models use it.
 
-### Feed-Forward: SwiGLU
+### Feed-forward: SwiGLU
 
-The feed-forward network uses **SwiGLU** gating:
+The feed-forward network uses SwiGLU gating:
 
 ```python
 def swiglu_ffn(x, W_gate, W_up, W_down):
@@ -125,32 +120,34 @@ def swiglu_ffn(x, W_gate, W_up, W_down):
     return (gate * up) @ W_down.T   # element-wise gate, then project back
 ```
 
-SwiGLU uses three weight matrices instead of two (gate, up, down vs. just up, down), but the gating mechanism makes it more expressive per parameter. A parameter-matched SwiGLU sets `intermediate_size` to about 8/3 (2.67x) of `hidden_size`, so its three matrices cost the same as the two in a standard 4x FFN. Many models go wider anyway: the LLaMA 3 8B config above uses 14336, which is 3.5x.
+SwiGLU has three weight matrices (gate, up, down) where a standard FFN has two. A parameter-matched SwiGLU sets `intermediate_size` to 8/3 (2.67x) of `hidden_size`, so its three matrices cost the same as the two in a standard 4x FFN. Many models go wider anyway: the Llama 3 8B config above uses 14336, which is 3.5x.
 
-## Stage 2: Dataset Curation
+## Stage 2: Dataset curation
 
-This stage surprised me. I expected the training loop to be the most complex part of building a foundation model. It's not. Data curation is. The preprocessing pipeline - filtering, deduplication, quality scoring - is often more engineering effort than the model training itself.
+I expected the training loop to be the most complex part of building a foundation model. It isn't. Filtering, deduplication and quality scoring are often more engineering effort than training itself.
 
-### Data Sources
+### Data sources
 
-Foundation model training data comes from multiple sources, mixed in carefully chosen proportions:
+Training data comes from several sources, mixed in chosen proportions. The shares below are illustrative, not from any one model:
 
-| Source | Size (typical) | Proportion | What It Teaches |
-|--------|---------------|------------|-----------------|
-| Web crawl (Common Crawl) | 5-10T tokens | 60-70% | Broad world knowledge, diverse language |
-| Code (GitHub, StackOverflow) | 500B-1T tokens | 10-15% | Logical reasoning, structured thinking |
-| Books (BookCorpus, Project Gutenberg) | 50-100B tokens | 3-5% | Long-range coherence, narrative structure |
-| Academic papers (arXiv, Semantic Scholar) | 50-100B tokens | 3-5% | Technical reasoning, citations |
-| Wikipedia | 10-20B tokens | 2-3% | Factual knowledge, encyclopedic style |
-| Curated Q&A (StackExchange, forums) | 20-50B tokens | 2-3% | Question-answering patterns |
-| Math (textbooks, competition problems) | 10-50B tokens | 1-3% | Mathematical reasoning |
-| Multilingual text | varies | 5-15% | Non-English language support |
+| Source | Rough share | What it teaches |
+|--------|-------------|-----------------|
+| Web crawl (Common Crawl) | 60-70% | Broad world knowledge, diverse language |
+| Code (GitHub) | 10-15% | Logical structure, precise syntax |
+| Books (Project Gutenberg and larger book corpora) | 3-5% | Long-range coherence, narrative structure |
+| Academic papers (arXiv, Semantic Scholar) | 3-5% | Technical reasoning, citations |
+| Wikipedia | 2-3% | Factual knowledge, encyclopedic style |
+| Curated Q&A (StackExchange, forums) | 2-3% | Question-answering patterns |
+| Math (textbooks, competition problems) | 1-3% | Mathematical reasoning |
+| Multilingual text | 5-15% | Non-English language support |
 
-The **data mix** is one of the most consequential decisions in training. More code in the mix improves reasoning on non-code tasks. More books improve long-range coherence. The ratios are typically determined through ablation studies on smaller models.
+One published mix for comparison: the original LLaMA (2023) trained on 1.4T tokens that were 67% Common Crawl, 15% C4, 4.5% GitHub, 4.5% Wikipedia, 4.5% books, 2.5% arXiv and 2% StackExchange.
 
-### Data Preprocessing Pipeline
+The data mix is one of the most consequential decisions in training. More code in the mix is widely reported to help reasoning on non-code tasks, and more books to help long-range coherence. The ratios are usually set by ablation studies on smaller models.
 
-Raw web data is noisy. The preprocessing pipeline is typically the most engineering-heavy part of the entire project:
+### Data preprocessing pipeline
+
+Raw web data is noisy, and cleaning it is a pipeline of its own:
 
 ```mermaid
 graph TD
@@ -163,9 +160,9 @@ graph TD
     G --> H[Clean Training Corpus]
 ```
 
-#### Language Identification
+#### Language identification
 
-fastText classifiers detect the language of each document. English-only models filter to English; multilingual models keep documents in target languages:
+A fastText classifier detects the language of each document. English-only models keep English; multilingual models keep the target languages:
 
 ```python
 import fasttext
@@ -183,9 +180,9 @@ if lang != "en" or conf < 0.65:
     discard(document)
 ```
 
-#### Quality Filtering
+#### Quality filtering
 
-Most web text is low quality - SEO spam, boilerplate, auto-generated content. Quality classifiers score each document:
+Most web text is low quality: SEO spam, boilerplate, auto-generated content. Cheap heuristics run first:
 
 ```python
 # Heuristic filters (fast, applied first)
@@ -205,12 +202,12 @@ def passes_heuristics(doc):
     return True
 ```
 
-More sophisticated quality classifiers use a small trained model (often a fastText or logistic regression classifier) trained on "high quality" text (Wikipedia, curated books) vs. random web text:
+Model-based filters come next. One approach trains a small classifier (fastText or logistic regression) on known-good text such as Wikipedia and curated books against random web text. Another scores each document with a language model trained on clean text and drops the ones it finds too surprising:
 
 ```python
-# Perplexity-based quality filter (used by CCNet/LLaMA)
-# Documents with very high perplexity under a language model
-# are likely gibberish or very unusual text
+# Perplexity-based quality filter (the approach in CCNet, which LLaMA used).
+# Documents with very high perplexity under an n-gram language model
+# are likely gibberish or very unusual text.
 def perplexity_filter(doc, lm, threshold=500):
     ppl = lm.perplexity(doc)
     return ppl < threshold
@@ -218,7 +215,7 @@ def perplexity_filter(doc, lm, threshold=500):
 
 #### Deduplication
 
-Duplicate and near-duplicate content inflates certain styles and memorization. There are three levels:
+Duplicate and near-duplicate content over-weights certain styles and encourages memorization. There are three levels.
 
 **Exact dedup** removes byte-identical documents using hashes:
 
@@ -235,10 +232,11 @@ def exact_dedup(doc):
     return False
 ```
 
-**Fuzzy dedup** catches near-duplicates using MinHash + LSH (Locality-Sensitive Hashing). Two documents that share >80% of their n-gram shingles are considered duplicates:
+**Fuzzy dedup** catches near-duplicates with MinHash and locality-sensitive hashing (LSH). Here, two documents whose 5-gram shingle sets have an estimated Jaccard similarity above 0.8 count as duplicates:
 
 ```python
 from datasketch import MinHash, MinHashLSH
+from nltk import ngrams
 
 lsh = MinHashLSH(threshold=0.8, num_perm=128)
 
@@ -256,13 +254,13 @@ def fuzzy_dedup(doc_id, doc):
     return False
 ```
 
-**Substring dedup** removes documents that contain long repeated passages (e.g., shared boilerplate, copied paragraphs) using suffix arrays.
+**Substring dedup** uses suffix arrays to find long passages repeated across documents (shared boilerplate, copied paragraphs).
 
-LLaMA's training pipeline used CCNet to deduplicate and quality-filter Common Crawl, discarding the large majority of raw web data. This is typical - most raw web text is duplicate, near-duplicate, or low quality.
+LLaMA preprocessed Common Crawl with the CCNet pipeline, which deduplicates at the line level, filters by language and drops low-quality text with an n-gram language model. Most of the raw crawl does not survive, which is typical: most web text is duplicate, near-duplicate or low quality.
 
-#### PII Removal
+#### PII removal
 
-Personal information (emails, phone numbers, SSNs, addresses) is removed or replaced:
+Personal information (emails, phone numbers, SSNs, addresses) is removed or replaced. A minimal regex version:
 
 ```python
 import re
@@ -280,15 +278,15 @@ def remove_pii(text):
     return text
 ```
 
-## Stage 3: Tokenizer Training
+## Stage 3: Tokenizer training
 
-Before training the model, you need a tokenizer - a mapping between text and integer token IDs. Modern tokenizers use **Byte-Pair Encoding (BPE)** or **SentencePiece** (Unigram model).
+Before training the model you need a tokenizer, a mapping between text and integer token IDs. Almost all LLM tokenizers are subword tokenizers trained with byte-pair encoding (BPE). LLaMA 1 and 2 used a 32K BPE vocabulary built with SentencePiece; Llama 3 moved to a 128K byte-level BPE vocabulary based on tiktoken. SentencePiece also implements a Unigram algorithm, used by T5.
 
-### BPE Training
+### BPE training
 
-BPE starts with a base vocabulary (individual bytes or characters) and iteratively merges the most frequent adjacent pairs:
+BPE starts with a base vocabulary (individual bytes or characters) and repeatedly merges the most frequent adjacent pair. In this example, merges do not cross word boundaries:
 
-```
+```text
 Initial vocabulary: all individual bytes (256 entries)
 
 Corpus: "the cat sat on the mat the cat"
@@ -302,7 +300,7 @@ Iteration 6: Most frequent pair is ('m', 'at')  (1x, tie)                -> 'mat
 ...continue until vocabulary reaches target size (e.g., 128,000)
 ```
 
-In practice, tokenizer training runs on a representative sample of the training data (not the full dataset) to determine the merge rules:
+The merge rules are learned on a representative sample of the training data, not the full dataset:
 
 ```python
 from tokenizers import Tokenizer, models, trainers, pre_tokenizers
@@ -314,30 +312,31 @@ trainer = trainers.BpeTrainer(
     vocab_size=128_000,
     min_frequency=2,
     special_tokens=["<|begin_of_text|>", "<|end_of_text|>", "<|pad|>"],
+    initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),  # all 256 byte symbols
 )
 
 # Train on a sample of the corpus
 tokenizer.train(files=["sample_corpus.txt"], trainer=trainer)
 ```
 
-### Tokenizer Design Choices
+### Tokenizer design choices
 
 | Decision | Trade-off |
 |----------|-----------|
-| Vocabulary size (32K vs. 128K) | Larger vocab = shorter sequences (faster inference) but bigger embedding table |
-| Byte-level BPE vs. character-level | Byte-level handles any Unicode; character-level is cleaner but can't represent unknown characters |
+| Vocabulary size (32K vs. 128K) | Larger vocab means shorter sequences (faster inference) but a bigger embedding table |
+| Byte-level BPE vs. character-level | Byte-level handles any Unicode; character-level can't represent characters it never saw |
 | Special tokens | BOS, EOS, PAD, chat role tokens (`<\|user\|>`, `<\|assistant\|>`) |
-| Whitespace handling | Whether spaces are part of the preceding token or their own token affects tokenization quality |
+| Whitespace handling | Whether a space attaches to the following word or stands alone changes how text splits |
 
-LLaMA 3 expanded from 32K to 128K tokens, which improved compression ratio (fewer tokens per document), meaning faster training and inference on the same text. The trade-off is a larger embedding matrix (128K x 4096 vs. 32K x 4096).
+Llama 3's move from 32K to 128K tokens improved compression (fewer tokens per document), which means faster training and inference on the same text. The cost is a larger embedding matrix (128K x 4096 instead of 32K x 4096).
 
-## Stage 4: Pretraining (Self-Supervised Learning)
+## Stage 4: Pretraining
 
-This is the core training stage - and by far the most expensive. Pretraining uses **next-token prediction** (also called causal language modeling) on the entire training corpus.
+Pretraining is the core stage and by far the most expensive. The objective is next-token prediction (causal language modeling) over the whole corpus.
 
-### The Training Objective
+### The training objective
 
-The model sees a sequence of tokens and predicts the next one at each position. The loss is cross-entropy between the predicted probability distribution and the actual next token:
+The model sees a sequence of tokens and predicts the next one at every position. The loss is the cross-entropy between the predicted distribution and the actual next token:
 
 ```python
 def compute_loss(model, input_ids):
@@ -354,33 +353,34 @@ def compute_loss(model, input_ids):
     return loss
 ```
 
-This is **self-supervised** - the labels come from the data itself. No human annotation is needed. The model learns to predict the next token at every position simultaneously, so a single sequence of 4096 tokens provides 4095 training examples.
+This is self-supervised: the labels come from the data, with no human annotation. Every position is a training example, so one 4096-token sequence provides 4095 of them.
 
-### The Optimizer: AdamW
+### The optimizer: AdamW
 
-Nearly all foundation models use **AdamW** (Adam with decoupled weight decay):
+Nearly all foundation models train with AdamW (Adam with decoupled weight decay). The learning rate, betas and weight decay here are the ones LLaMA 7B used:
 
 ```python
 optimizer = torch.optim.AdamW(
     model.parameters(),
     lr=3e-4,               # peak learning rate
-    betas=(0.9, 0.95),     # momentum terms
-    weight_decay=0.1,      # L2 regularization (decoupled)
+    betas=(0.9, 0.95),     # moving-average decay rates
+    weight_decay=0.1,      # decoupled weight decay
     eps=1e-8,
 )
 ```
 
-AdamW maintains per-parameter running averages of the gradient (first moment) and squared gradient (second moment). This gives each parameter an adaptive learning rate - parameters with consistent gradients get larger updates, parameters with noisy gradients get smaller updates.
+AdamW keeps per-parameter running averages of the gradient (first moment) and the squared gradient (second moment), which gives each parameter an adaptive step size: consistent gradients produce larger updates, noisy gradients smaller ones.
 
-The `betas` control the exponential moving average:
-- `beta1 = 0.9`: the gradient momentum (smooths out noise)
-- `beta2 = 0.95`: the squared gradient (adapts per-parameter learning rates)
+The `betas` set the decay of those averages:
 
-`weight_decay = 0.1` adds L2 regularization to prevent weights from growing too large, which helps generalization.
+- `beta1 = 0.9`: the gradient average (momentum, smooths out noise)
+- `beta2 = 0.95`: the squared-gradient average (scales the per-parameter step)
 
-### Learning Rate Schedule
+`weight_decay = 0.1` shrinks the weights slightly on every step to keep them from growing too large. "Decoupled" means the decay is applied to the weights directly rather than added to the gradient as an L2 penalty, where Adam's adaptive scaling would distort it.
 
-The learning rate follows a warmup + cosine decay schedule:
+### Learning rate schedule
+
+The learning rate follows linear warmup, then cosine decay:
 
 ```python
 def get_lr(step, warmup_steps=2000, max_steps=100_000, max_lr=3e-4, min_lr=3e-5):
@@ -403,26 +403,26 @@ def get_lr(step, warmup_steps=2000, max_steps=100_000, max_lr=3e-4, min_lr=3e-5)
 | 75,000 | Cosine decay | 7.1e-5 |
 | 100,000 | Floor | 3.0e-5 |
 
-**Warmup** (first ~2000 steps) gradually increases the learning rate from 0 to the peak. Without warmup, the initial random gradients are large and would destabilize training. By the time the learning rate reaches its peak, the gradients have settled into a more stable regime.
+**Warmup** raises the learning rate from 0 to the peak over the first 2,000 steps. Early gradients from random weights are large and Adam's moment estimates are still unreliable, so full-size steps at the start destabilize training.
 
-**Cosine decay** smoothly decreases the learning rate to near zero. Large updates early in training make big progress; smaller updates later refine the weights without overshooting.
+**Cosine decay** then lowers the rate smoothly to a floor, here 10% of the peak. Large early updates make fast progress; smaller late updates refine the weights without overshooting.
 
-### Training Data Packing
+### Training data packing
 
-Training sequences have a fixed context length (e.g., 4096 tokens). Documents shorter than this are **packed** together with separator tokens to avoid wasting compute on padding:
+Training sequences have a fixed context length (say 4096 tokens). Shorter documents are packed together with separator tokens so no compute is wasted on padding:
 
+```text
+Document A (200 tokens) + <EOS> + Document B (1500 tokens) + <EOS> +
+Document C (2393 tokens) + <EOS> = 4096 tokens total
 ```
-Document A (200 tokens) + <EOS> + Document B (1500 tokens) + <EOS> + 
-Document C (2390 tokens) + <EOS> = 4096 tokens total
-```
 
-Documents longer than the context length are split into chunks. The attention mask ensures tokens from different documents don't attend to each other.
+Documents longer than the context length are split into chunks. Most pipelines leave the causal mask alone, so tokens can attend across a document boundary and the model learns that the separator resets the context. Some pipelines mask attention between documents instead.
 
-### Distributed Training
+### Distributed training
 
-Training a 7B+ parameter model requires hundreds or thousands of GPUs. Three parallelism strategies are combined:
+Training a 7B+ model in reasonable time takes hundreds to thousands of GPUs. Several parallelism strategies are combined.
 
-**Data Parallelism (DP):** Each GPU holds a full copy of the model and processes different batches. Gradients are averaged across GPUs after each step:
+**Data parallelism (DP).** Each GPU holds a full copy of the model and processes a different batch. Gradients are averaged across GPUs after each step:
 
 ```python
 # Simplified: each GPU processes its own batch, gradients are all-reduced
@@ -432,9 +432,9 @@ all_reduce(model.gradients)  # average across all GPUs
 optimizer.step()
 ```
 
-**Tensor Parallelism (TP):** Large weight matrices are split across GPUs. A single matrix multiplication is distributed, with each GPU computing a slice:
+**Tensor parallelism (TP).** Large weight matrices are split across GPUs, and each GPU computes a slice of the matrix multiplication:
 
-```
+```text
 # W: [4096, 14336] split across 4 GPUs
 GPU 0: W[:, 0:3584]       # computes partial result
 GPU 1: W[:, 3584:7168]
@@ -443,7 +443,7 @@ GPU 3: W[:, 10752:14336]
 # Results are concatenated or summed via all-reduce
 ```
 
-**Pipeline Parallelism (PP):** Transformer layers are distributed across GPUs. GPU 0 runs layers 0-7, GPU 1 runs layers 8-15, etc. Micro-batching keeps all GPUs busy:
+**Pipeline parallelism (PP).** Layers are distributed across GPUs: GPU 0 runs layers 0-7, GPU 1 runs layers 8-15, and so on. Micro-batching keeps all GPUs busy (forward pass shown):
 
 | Time slot | 1 | 2 | 3 | 4 | 5 |
 |-----------|---|---|---|---|---|
@@ -452,13 +452,13 @@ GPU 3: W[:, 10752:14336]
 | GPU 2 (layers 16-23) | idle | idle | micro-batch 1 | micro-batch 2 | ... |
 | GPU 3 (layers 24-31) | idle | idle | idle | micro-batch 1 | ... |
 
-**FSDP (Fully Sharded Data Parallelism):** A hybrid approach where each GPU holds only a shard of the model parameters and gathers them on demand during the forward/backward pass. This reduces per-GPU memory from O(model_size) to O(model_size / num_gpus).
+**FSDP (Fully Sharded Data Parallel).** Data parallelism where each GPU stores only a shard of the parameters, gradients and optimizer state, and gathers a layer's full weights only while that layer is running. Stored state per GPU drops from O(model_size) to O(model_size / num_gpus).
 
-A typical setup for a 7B model: 128-256 GPUs across 16-32 nodes, using FSDP + TP (2-way) with gradient checkpointing to fit within GPU memory. The math sets the timeline: 7B parameters x 2T tokens x 6 FLOPs per parameter per token is about 8e22 FLOPs, which at ~40% utilization is roughly five weeks on 64 H100s, or 2-3 weeks on 128-256.
+One plausible setup for a 7B model is 128-256 GPUs across 16-32 nodes using FSDP, with activation checkpointing to fit in GPU memory. The arithmetic sets the timeline: 7B parameters x 2T tokens x 6 FLOPs per parameter per token is about 8e22 FLOPs. An H100 peaks near 1e15 FLOP/s in bf16, so at ~40% utilization that is roughly five weeks on 64 H100s, or one and a half to three weeks on 128-256.
 
-### Gradient Accumulation
+### Gradient accumulation
 
-When the desired batch size doesn't fit in GPU memory, gradients are accumulated across multiple forward/backward passes before taking an optimizer step:
+When the target batch size does not fit in memory, gradients are accumulated over several forward/backward passes before each optimizer step:
 
 ```python
 accumulation_steps = 8
@@ -472,11 +472,11 @@ for micro_step in range(accumulation_steps):
 optimizer.step()  # one update from 8 micro-batches
 ```
 
-This is mathematically equivalent to a larger batch size. A 7B model might use a global batch size of 4M tokens (1024 sequences x 4096 tokens), achieved through data parallelism across GPUs + gradient accumulation.
+This gives the same gradient as one larger batch. LLaMA used a global batch of 4M tokens (for example 1024 sequences x 4096 tokens), which is reached by combining data parallelism with accumulation.
 
-### Mixed Precision Training
+### Mixed precision training
 
-Models train in **bfloat16** (bf16) to halve memory usage and double throughput:
+Models train in bfloat16 (bf16), which roughly halves activation memory and doubles throughput:
 
 ```python
 # Master weights in float32, forward/backward in bfloat16
@@ -490,43 +490,40 @@ optimizer.step()
 optimizer.zero_grad()
 ```
 
-BFloat16 has the same exponent range as float32 (8 bits) but reduced mantissa precision (7 bits vs. 23). This means it rarely overflows/underflows (unlike float16), making it safe for training without loss scaling in most cases.
-
-Critical operations - RMSNorm, softmax, loss computation - are still done in float32 for numerical stability.
+BFloat16 has the same 8-bit exponent as float32 but a 7-bit mantissa instead of 23. It has float32's range, so it rarely overflows or underflows the way float16 does, and training needs no loss scaling in most cases. Numerically sensitive operations (softmax, the loss, normalization) still run in float32.
 
 ### Checkpointing
 
-Training runs for weeks. Regular checkpoints save the full training state:
+Training runs for weeks, so the full training state is saved regularly:
 
 ```python
-def save_checkpoint(model, optimizer, step, path):
+def save_checkpoint(model, optimizer, step, loss, path):
     torch.save({
         "model_state_dict": model.state_dict(),
         "optimizer_state_dict": optimizer.state_dict(),
         "step": step,
-        "loss": current_loss,
-        "lr": current_lr,
+        "loss": loss,
         "rng_state": torch.random.get_rng_state(),
     }, path)
 ```
 
-A checkpoint includes model weights, optimizer state, the current step, and the RNG state for deterministic resumption. AdamW dominates the size: it stores two fp32 moment buffers (first and second moment), each the size of the fp32 weights. For a 7B model that is ~56GB of optimizer state alone (2 buffers x 4 bytes x 7B), on top of fp32 master weights (~28GB) and the bf16 model (~14GB). A full training-state checkpoint runs well over 100GB, which is why large runs shard checkpoints across data-parallel ranks.
+A checkpoint holds the model weights, the optimizer state, the current step (which also fixes the learning rate) and the RNG state for deterministic resumption. AdamW dominates the size: it stores two fp32 moment buffers, each the size of the fp32 weights. For a 7B model that is ~56GB of optimizer state (2 buffers x 4 bytes x 7B) on top of ~28GB of fp32 weights, so about 84GB per full checkpoint. Large runs write them as shards in parallel.
 
-### What Pretraining Learns
+### What pretraining learns
 
-This is the part I find most remarkable. The model's only objective is "predict the next token." There's no explicit knowledge injection, no reasoning curriculum, no labeled examples. But to predict the next token well, the model implicitly has to learn:
+The only objective is "predict the next token". There is no explicit knowledge injection, no reasoning curriculum and no labeled examples. But predicting the next token well forces the model to learn:
 
-- **Syntax and grammar** - it must predict grammatically correct continuations
-- **World knowledge** - "The capital of France is" requires knowing the answer
-- **Reasoning patterns** - code and math in the training data teach logical structure
-- **Style adaptation** - it can continue text in the style of the preceding context
-- **Multilingual transfer** - patterns from one language transfer to others
+- **Syntax and grammar**: continuations have to be grammatical
+- **World knowledge**: "The capital of France is" requires knowing the answer
+- **Reasoning patterns**: code and math in the data teach logical structure
+- **Style adaptation**: it continues text in the style of the context
+- **Multilingual transfer**: patterns from one language carry over to others
 
-But a pretrained model is not yet useful as an assistant. It's a text completer, not a question answerer. Ask it "What is 2+2?" and it might continue with "What is 3+3? What is 4+4?" because that pattern appears in its training data. Turning it into an assistant requires post-training.
+A pretrained model is still not an assistant. It completes text. Ask it "What is 2+2?" and it may continue with "What is 3+3? What is 4+4?", because that pattern appears in its training data. Turning it into an assistant is the job of post-training.
 
-## Stage 5: Supervised Fine-Tuning (SFT)
+## Stage 5: Supervised fine-tuning (SFT)
 
-SFT is what turns a text completer into a chatbot. It teaches the model the **format** of being an assistant - how to respond to questions, follow instructions, and use appropriate tone. The training data is human-written conversation examples:
+SFT turns a text completer into a chatbot. It teaches the format of being an assistant: answering questions, following instructions, using an appropriate tone. The training data is example conversations, written or reviewed by people:
 
 ```json
 [
@@ -546,55 +543,55 @@ SFT is what turns a text completer into a chatbot. It teaches the model the **fo
 ]
 ```
 
-### SFT Training
+### SFT training
 
-The training loop is identical to pretraining (next-token prediction), but with two differences:
+The training loop is the same next-token prediction as pretraining, with two differences:
 
-1. **Data format** - inputs are formatted with chat templates (role markers like `<|user|>` and `<|assistant|>`)
-2. **Loss masking** - the loss is computed only on the assistant's tokens, not the user's. The model shouldn't learn to predict what the user says; it should learn to respond:
+1. **Data format.** Inputs are rendered with a chat template (role markers like `<|user|>` and `<|assistant|>`).
+2. **Loss masking.** The loss is computed only on the assistant's tokens. The model should learn to respond, not to predict what the user says:
 
 ```python
 def sft_loss(model, input_ids, labels):
-    logits = model(input_ids)
-    # labels has -100 for user/system tokens (ignored by cross_entropy)
-    # and actual token IDs for assistant tokens
+    # labels is a copy of input_ids with -100 on user/system tokens
+    # (ignored by cross_entropy) and real token IDs on assistant tokens
+    logits = model(input_ids[:, :-1])   # position t predicts token t+1
+    targets = labels[:, 1:]
     loss = F.cross_entropy(
-        logits.view(-1, vocab_size),
-        labels.view(-1),
+        logits.reshape(-1, logits.size(-1)),
+        targets.reshape(-1),
         ignore_index=-100,  # skip loss on non-assistant tokens
     )
     return loss
 ```
 
-### SFT Dataset Scale
+### SFT dataset scale
 
-SFT datasets are much smaller than pretraining data - typically 10K to 1M examples. Quality matters far more than quantity. Key findings:
+SFT datasets are far smaller than pretraining data, typically 10K to 1M examples, and quality matters more than quantity:
 
-- **LIMA (Zhou et al., 2023)** showed that just 1,000 carefully curated examples can produce a strong instruction-following model
-- **Diversity** of tasks matters more than volume - covering code, math, creative writing, analysis, and conversation is more important than having millions of similar Q&A pairs
-- **Response quality** is critical - the model will mimic the style and depth of the training responses
+- **LIMA** (Zhou et al., 2023) showed that 1,000 carefully curated examples can produce a strong instruction-following model.
+- **Diversity** of tasks matters more than volume. Covering code, math, creative writing, analysis and conversation beats millions of similar Q&A pairs.
+- **Response quality** is critical. The model mimics the style and depth of the training responses.
 
-### SFT Hyperparameters
+### SFT hyperparameters
 
-SFT uses much lower learning rates than pretraining to avoid catastrophically forgetting pretrained knowledge:
+SFT uses a much lower learning rate than pretraining so it does not overwrite pretrained knowledge. Representative values:
 
 ```python
-# SFT typically uses:
 learning_rate = 2e-5        # 10-15x lower than pretraining
 epochs = 3                  # small number of passes (2-3 is typical)
 warmup_ratio = 0.03         # brief warmup
 batch_size = 128            # smaller than pretraining
 ```
 
-After SFT, the model can follow instructions and have conversations. But it might still produce harmful content, hallucinate confidently, or give verbose/unhelpful responses. That's what alignment addresses.
+After SFT the model can follow instructions and hold a conversation. It may still produce harmful content, hallucinate confidently, or give verbose and unhelpful answers. The next stage addresses that.
 
 ## Stage 6: Alignment (RLHF and DPO)
 
-Alignment teaches the model **which** responses are better - not just how to format them, but how to make them helpful, harmless, and honest.
+SFT teaches how a response is formatted. This stage teaches which responses are better: more helpful, harmless and honest.
 
-### RLHF: Reinforcement Learning from Human Feedback
+### RLHF: reinforcement learning from human feedback
 
-RLHF has three sub-stages:
+RLHF, as described in the InstructGPT paper (Ouyang et al., 2022), has three steps:
 
 ```mermaid
 graph LR
@@ -602,35 +599,35 @@ graph LR
     B --> C[Optimize policy with PPO]
 ```
 
-#### Step 1: Collect Human Preferences
+#### Step 1: Collect human preferences
 
-Human annotators compare pairs of model responses and indicate which is better:
+Annotators compare model responses to the same prompt and say which is better:
 
-```
+```text
 Prompt: "Explain quantum computing in simple terms."
 
-Response A: "Quantum computing uses quantum bits (qubits) that can be 
-0, 1, or both at once (superposition). This lets quantum computers 
+Response A: "Quantum computing uses quantum bits (qubits) that can be
+0, 1, or both at once (superposition). This lets quantum computers
 try many solutions simultaneously for certain problems."
 
-Response B: "Quantum computing is a type of computation that harnesses 
-the collective properties of quantum states, such as superposition, 
+Response B: "Quantum computing is a type of computation that harnesses
+the collective properties of quantum states, such as superposition,
 interference, and entanglement, to perform calculations."
 
 Human preference: A > B (simpler, more accessible)
 ```
 
-Thousands of these comparisons are collected across diverse prompts.
+Tens of thousands of these comparisons are collected across diverse prompts.
 
-#### Step 2: Train a Reward Model
+#### Step 2: Train a reward model
 
-A reward model learns to predict human preferences. It's initialized from the SFT model with the LM head replaced by a scalar output:
+A reward model learns to predict the human preference. It is initialized from the SFT model, with the LM head replaced by a scalar output:
 
 ```python
 class RewardModel(nn.Module):
-    def __init__(self, base_model):
+    def __init__(self, base_model, hidden_size):
         super().__init__()
-        self.backbone = base_model        # pretrained transformer
+        self.backbone = base_model        # pretrained transformer, no LM head
         self.reward_head = nn.Linear(hidden_size, 1)  # scalar output
 
     def forward(self, input_ids):
@@ -640,7 +637,7 @@ class RewardModel(nn.Module):
         return reward
 ```
 
-The reward model is trained with a **pairwise ranking loss** - it should assign a higher score to the preferred response:
+It is trained with a pairwise ranking loss, so the preferred response gets the higher score:
 
 ```python
 def reward_loss(reward_model, prompt_chosen_ids, prompt_rejected_ids):
@@ -654,31 +651,38 @@ def reward_loss(reward_model, prompt_chosen_ids, prompt_rejected_ids):
 
 #### Step 3: Optimize with PPO
 
-Proximal Policy Optimization (PPO) fine-tunes the model to maximize the reward model's score while staying close to the SFT model (to prevent reward hacking):
+The model (now the policy) generates responses, the reward model scores them, and a policy-gradient method updates the policy toward higher-scoring responses. A KL penalty keeps it close to the SFT model. The objective is:
 
-```python
-def ppo_objective(model, ref_model, reward_model, prompt_ids, response_ids):
-    # Log probability of response under current model
-    logprobs = model.log_prob(response_ids, given=prompt_ids)
-    # Log probability under reference (SFT) model
-    ref_logprobs = ref_model.log_prob(response_ids, given=prompt_ids)
-
-    # Reward from the reward model
-    reward = reward_model(torch.cat([prompt_ids, response_ids], dim=1))
-
-    # KL penalty: don't diverge too far from the SFT model
-    kl = logprobs - ref_logprobs
-
-    # PPO objective: maximize reward - beta * KL
-    objective = reward - beta * kl
-    return -objective.mean()  # minimize negative objective
+```text
+maximize  E[ r(prompt, response) ]  -  beta * KL(policy || SFT model)
 ```
 
-The KL penalty (`beta * kl`) is critical. Without it, the model finds degenerate ways to maximize the reward - like producing extremely verbose responses or repeating phrases the reward model likes. The KL constraint keeps the model close to its SFT distribution.
+The reward does not depend on the policy's weights directly, so you cannot backpropagate through it. Policy gradient instead weights each sampled response's log-probability by how good it was:
 
-### DPO: Direct Preference Optimization
+```python
+def rlhf_loss(model, ref_model, reward_model, prompt_ids, response_ids, beta):
+    # response_ids were sampled from the current model
+    logprobs = model.log_prob(response_ids, given=prompt_ids)  # [B], summed over tokens
 
-**DPO** (Rafailov et al., 2023) simplifies RLHF by eliminating the reward model and PPO entirely. It optimizes preferences directly:
+    with torch.no_grad():
+        ref_logprobs = ref_model.log_prob(response_ids, given=prompt_ids)
+        reward = reward_model(torch.cat([prompt_ids, response_ids], dim=1)).squeeze(-1)
+
+        # Fold the KL penalty into the reward: don't drift far from the SFT model
+        shaped = reward - beta * (logprobs - ref_logprobs)
+        advantage = shaped - shaped.mean()  # batch-mean baseline
+
+    # Raise the log-prob of responses that scored above average, lower the rest
+    return -(advantage * logprobs).mean()
+```
+
+This is the plain policy-gradient form. Proximal Policy Optimization (PPO) optimizes the same objective with a learned value function as the baseline and a clipped probability ratio that limits how far each update can move the policy.
+
+The KL penalty is critical. Without it, the model finds degenerate ways to maximize the reward, such as extremely verbose responses or phrases the reward model happens to like.
+
+### DPO: direct preference optimization
+
+DPO (Rafailov et al., 2023) removes the reward model and the RL loop. It trains on the preference pairs directly:
 
 ```python
 def dpo_loss(model, ref_model, chosen_ids, rejected_ids, beta=0.1):
@@ -686,9 +690,10 @@ def dpo_loss(model, ref_model, chosen_ids, rejected_ids, beta=0.1):
     pi_chosen = model.log_prob(chosen_ids)
     pi_rejected = model.log_prob(rejected_ids)
 
-    # Log probs under reference model
-    ref_chosen = ref_model.log_prob(chosen_ids)
-    ref_rejected = ref_model.log_prob(rejected_ids)
+    # Log probs under the frozen reference (SFT) model
+    with torch.no_grad():
+        ref_chosen = ref_model.log_prob(chosen_ids)
+        ref_rejected = ref_model.log_prob(rejected_ids)
 
     # DPO loss: directly optimize the implicit reward margin
     logits = beta * ((pi_chosen - ref_chosen) - (pi_rejected - ref_rejected))
@@ -696,65 +701,51 @@ def dpo_loss(model, ref_model, chosen_ids, rejected_ids, beta=0.1):
     return loss
 ```
 
-DPO works by showing the model pairs of (chosen, rejected) responses and directly adjusting the model's probabilities to prefer the chosen response. Mathematically, it's equivalent to RLHF under certain assumptions, but it's much simpler to implement - no reward model training, no PPO, no reward hacking.
+DPO raises the probability of the chosen response relative to the rejected one, measured against the reference model. It is derived from the same KL-constrained objective as RLHF under a Bradley-Terry preference model, but it is an ordinary supervised loss: no reward model, no sampling during training, no PPO.
 
-DPO has become the default alignment method for many teams because of its simplicity and stability. LLaMA 3 uses a variant of DPO for its alignment stage.
+That simplicity and stability have made DPO a default choice for many teams. Meta's Llama 3 post-training used rounds of SFT, rejection sampling and DPO. The Llama 3 paper says the team also tried PPO and found DPO cheaper and better on instruction following.
 
 ## Stage 7: Evaluation
 
 ### Benchmarks
 
-Foundation models are evaluated across multiple dimensions:
+Foundation models are evaluated on several axes:
 
-| Benchmark | What It Tests | Format |
+| Benchmark | What it tests | Format |
 |-----------|--------------|--------|
 | MMLU | Broad knowledge (57 subjects) | Multiple choice |
-| HumanEval / MBPP | Code generation | Write function from docstring |
+| HumanEval / MBPP | Code generation | Write a function from a docstring or description |
 | GSM8K | Grade school math | Word problems |
-| MATH | Competition math | Proof-style problems |
-| HellaSwag | Common sense reasoning | Sentence completion |
-| TruthfulQA | Factual accuracy / hallucination | Truthfulness of answers |
+| MATH | Competition math | Problems with a final answer |
+| HellaSwag | Common sense reasoning | Choose the sentence completion |
+| TruthfulQA | Resistance to common misconceptions | Truthfulness of answers |
 | MT-Bench | Multi-turn conversation quality | LLM-as-judge scoring |
-| IFEval | Instruction following | Constraint satisfaction |
+| IFEval | Instruction following | Verifiable constraint checks |
 
 ### Perplexity
 
-The most fundamental metric during pretraining is **perplexity** - the exponential of the average cross-entropy loss:
+The basic metric during pretraining is perplexity, the exponential of the average cross-entropy loss:
 
 ```python
 perplexity = torch.exp(loss)
 ```
 
-Lower perplexity means the model is better at predicting the next token. A perplexity of 10 means the model is "as confused as if it had to choose uniformly among 10 options" on average. State-of-the-art models achieve perplexities of 5-8 on held-out web text.
+Lower is better. A perplexity of 10 means the model is, on average, as uncertain as if it were choosing uniformly among 10 tokens. The number depends on the tokenizer, so it is only comparable between models that share one.
 
-Perplexity trends during training follow a smooth power law - rapid improvement early, gradually diminishing returns. Monitoring this curve is how teams detect training instabilities (loss spikes) and estimate when to stop.
+The loss curve falls fast early and then flattens, roughly as a power law. Watching it is how teams catch training instabilities (loss spikes) and decide when to stop.
 
-## The Full Timeline
+## The full timeline
 
-For a 7B parameter model:
+For a 7B parameter model. These are my rough estimates, not published figures:
 
 | Stage | Duration | Compute | Data |
 |-------|----------|---------|------|
 | Architecture design | 2-4 weeks | Minimal (ablations on small models) | N/A |
 | Dataset curation | 4-8 weeks | Moderate (CPU cluster for filtering) | 10T+ raw tokens in, 1-2T clean tokens out |
 | Tokenizer training | 1-2 days | Minimal | Sample of training corpus |
-| Pretraining | 2-5 weeks | 64-256 GPUs (H100) | 1-2T tokens, roughly one epoch |
+| Pretraining | 1.5-5 weeks | 64-256 GPUs (H100) | 1-2T tokens, roughly one epoch |
 | SFT | 1-3 days | 8-16 GPUs | 50K-500K examples |
 | RLHF/DPO | 3-7 days | 16-32 GPUs | 50K-200K preference pairs |
 | Evaluation | 1-2 weeks | Moderate | Standard benchmarks |
 
-Total cost for a 7B model: $500K-$2M in compute. For a 70B model: $5M-$20M. For frontier models (GPT-4 scale): $50M-$100M+.
-
-## Key Takeaways
-
-**Architecture is mostly settled.** Decoder-only transformer with RMSNorm, RoPE, GQA, and SwiGLU is the standard recipe. The major open decisions are model size, context length, and vocabulary size.
-
-**Data quality dominates model quality.** A 7B model trained on carefully curated data outperforms a 70B model trained on noisy data. Deduplication alone can improve a model's benchmark scores by several percentage points. The preprocessing pipeline is typically more engineering effort than the training loop.
-
-**Pretraining is self-supervised at scale.** Next-token prediction on trillions of tokens teaches language, knowledge, and reasoning without any human labels. The implicit curriculum is the internet itself.
-
-**Post-training is where assistants are born.** SFT teaches format (how to be a chatbot). RLHF/DPO teaches preferences (which responses humans prefer). Both stages use orders of magnitude less data than pretraining but have an outsized impact on usability.
-
-**Scaling laws guide resource allocation.** Chinchilla-optimal ratios tell you how to balance model size vs. training data for a given compute budget. In practice, teams overtrain smaller models because inference cost matters more than training cost at deployment scale.
-
-**The training stack is as important as the model.** Distributed training (FSDP, tensor parallelism, pipeline parallelism), mixed precision, gradient accumulation, and checkpointing are not optional - they're required to make training tractable at scale. The engineering challenge of keeping hundreds of GPUs utilized efficiently is as hard as the ML research.
+Total compute cost, including ablations and failed runs, is on the order of $500K-$2M for a 7B model, $5M-$20M for a 70B model, and $50M-$100M or more at frontier scale.
