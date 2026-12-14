@@ -16,7 +16,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 ## Needed from Chase
 
 - [ ] Substack address: the site uses `cdovey.substack.com`. Your Substack profile is already `@chasedovey`; consider changing the publication address to match, then update `substack` in `src/site.ts`.
-- [ ] X, YouTube and Google Scholar links (`links`)
+- [ ] YouTube and Google Scholar links (`links`)
 - [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
 - [ ] Essays: all 19 are listed and link to cdovey.dev. Move the ones worth keeping into `src/content/writing/` and repoint their links.
