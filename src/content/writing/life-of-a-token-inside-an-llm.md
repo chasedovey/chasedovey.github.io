@@ -1,16 +1,11 @@
 ---
 title: "Life of a Token Inside an LLM"
-description: "Follow a single prompt through every layer of a decoder-only transformer - from raw text to tokenization to embedding, through 22 transformer blocks, to autoregressive next-token prediction and EOS."
+description: "Tracing one prompt through a 1.1B-parameter decoder-only transformer, with exact tensor shapes at every step from tokenizer to EOS."
 date: 2026-03-10
-source: "cdovey.dev"
 ---
-## Introduction
+When I was building [nanollama](/writing/how-llm-inference-engines-work/), I kept hitting bugs where a tensor shape was wrong at some layer, and I had to trace the whole forward pass by hand to find it. Tracking exact dimensions through every operation turned out to be the best way to understand what a transformer does.
 
-When I was building [nanollama](/writing/how-llm-inference-engines-work/), I kept running into bugs where the tensor shapes were wrong at some layer and I had to trace the entire forward pass by hand to find the problem. That process - tracking exact dimensions through every operation - turned out to be the best way to understand what a transformer actually does.
-
-So here's that trace, written out as a post. We'll follow the prompt "The capital of France is" through every single operation inside a decoder-only transformer, using concrete dimensions from a real 1.1B parameter model. No hand-waving, no "and then magic happens." Every layer, every reshape, every multiply, with the exact tensor shapes at each step.
-
-Here's the full journey:
+This is that trace. It follows the prompt "The capital of France is" through every operation in a decoder-only transformer, using the dimensions of a real 1.1B-parameter model.
 
 ```mermaid
 graph TD
@@ -29,13 +24,11 @@ graph TD
     M --> N["Token ID: Paris"]
     N --> O{EOS?}
     O -->|No| P["Feed back as input"]
-    P --> F
+    P --> D
     O -->|Yes| Q["Done"]
 ```
 
-## The Model We're Walking Through
-
-For concrete numbers, we'll use this architecture:
+## The Model
 
 | Parameter | Value |
 |-----------|-------|
@@ -43,60 +36,60 @@ For concrete numbers, we'll use this architecture:
 | `hidden_size` | 2,048 |
 | `num_hidden_layers` | 22 |
 | `num_attention_heads` | 32 (query heads) |
-| `num_key_value_heads` | 4 (KV heads - this is GQA) |
+| `num_key_value_heads` | 4 (KV heads, so this is GQA) |
 | `head_dim` | 64 (= 2048 / 32) |
 | `intermediate_size` | 5,632 |
 | `max_position_embeddings` | 2,048 |
 | `rope_theta` | 10,000.0 |
 
-This is a ~1.1B parameter model (similar to TinyLlama). Every dimension in this post is real and follows from these numbers.
+This is the TinyLlama 1.1B configuration. Every dimension below follows from these numbers, and the token IDs come from its tokenizer.
 
 ## Step 1: Tokenization
 
-The model doesn't see text. It sees integers. A **tokenizer** converts the input string into a sequence of token IDs - indices into a fixed vocabulary of 32,000 entries.
+The model sees integers, not text. A **tokenizer** converts the input string into token IDs, which are indices into a fixed vocabulary of 32,000 entries.
 
-```
+```text
 Input:  "The capital of France is"
-Output: [464, 6361, 302, 6629, 374]
+Output: [450, 7483, 310, 3444, 338]
 ```
 
-Tokens don't map 1:1 to words. Common words like "The" are single tokens. Uncommon words get split into subword pieces: "tokenization" might become `["token", "ization"]`. The tokenizer was trained (using BPE or similar) to find the most efficient decomposition of training text into ~32K pieces.
+Tokens don't map 1:1 to words. Common words like "The" are single tokens. Less common words are split into subword pieces: this tokenizer turns "tokenization" into `["token", "ization"]`. The vocabulary was learned with byte-pair encoding (BPE), which repeatedly merges the most frequent adjacent pair of symbols in the training text until it has 32,000 pieces.
 
 A special **BOS (beginning of sequence)** token is prepended:
 
-```
-[1, 464, 6361, 302, 6629, 374]
+```text
+[1, 450, 7483, 310, 3444, 338]
  ^BOS
 ```
 
-This gives us 6 tokens. In tensor form: `[1, 6]` - batch size 1, sequence length 6.
+That is 6 tokens. As a tensor: `[1, 6]`, batch size 1 and sequence length 6.
 
 ## Step 2: Embedding Lookup
 
-Each token ID indexes into an **embedding table** - a learned matrix of shape `[32000, 2048]`. Each of the 32,000 tokens in the vocabulary has a 2,048-dimensional vector that represents its meaning in the model's internal space.
+Each token ID indexes into an **embedding table**, a learned matrix of shape `[32000, 2048]`: one 2,048-dimensional vector per vocabulary entry.
 
-```
+```text
 embed_tokens.weight: [32000, 2048]
 
-Token 464 ("The")    → row 464    → [2048] vector
-Token 6361 ("capital") → row 6361  → [2048] vector
-Token 302 ("of")     → row 302    → [2048] vector
-Token 6629 ("France") → row 6629  → [2048] vector
-Token 374 ("is")     → row 374    → [2048] vector
+Token 450  ("The")     → row 450   → [2048] vector
+Token 7483 ("capital") → row 7483  → [2048] vector
+Token 310  ("of")      → row 310   → [2048] vector
+Token 3444 ("France")  → row 3444  → [2048] vector
+Token 338  ("is")      → row 338   → [2048] vector
 ```
 
-This is a simple table lookup, not a computation. The output is a tensor of shape `[1, 6, 2048]` - 6 tokens, each represented as a 2,048-dimensional vector. These vectors are dense, learned representations where similar concepts end up near each other in the high-dimensional space.
+This is a table lookup, not a computation. The output has shape `[1, 6, 2048]`. The vectors are dense, learned representations in which related tokens end up near each other.
 
-At this point, the model has no idea about **word order** - it just has 6 vectors with no position information. That comes next.
+At this point the model knows nothing about **word order**. It has 6 vectors and no position information.
 
 ## Step 3: Positional Encoding (RoPE)
 
-Position information isn't added as a separate vector (like the original transformer). Modern models use **Rotary Positional Embeddings (RoPE)**, which encode position by rotating query and key vectors inside the attention mechanism. We'll see this in action during the attention step.
+The original transformer added a position vector to each embedding. This model uses **Rotary Positional Embeddings (RoPE)**, which encode position by rotating the query and key vectors inside every attention layer (step 4b-ii).
 
 RoPE precomputes cos/sin tables for each position and dimension pair:
 
-```
-For head_dim = 64, we have 32 dimension pairs.
+```text
+For head_dim = 64, there are 32 dimension pairs.
 Each pair gets a frequency: freq_i = 1 / (10000^(2i/64))
 
 Pair 0:  freq = 1.0          (fast rotation)
@@ -106,11 +99,11 @@ Pair 2:  freq = 0.56
 Pair 31: freq = 0.00013      (very slow rotation)
 ```
 
-Low-frequency pairs change slowly across positions (capturing coarse distance), high-frequency pairs change quickly (capturing fine-grained ordering). These frequencies are combined with position indices to produce rotation angles.
+The rotation angle for a pair is position times frequency. High-frequency pairs change quickly from one position to the next and capture fine ordering. Low-frequency pairs change slowly and capture coarse distance.
 
 ## Step 4: The Transformer Block (×22)
 
-The embedding tensor now passes through 22 identical transformer blocks. Each block has the same structure:
+The embedding tensor passes through 22 blocks with identical structure and separate weights:
 
 ```mermaid
 graph TD
@@ -125,15 +118,13 @@ graph TD
     ADD2 --> OUT["Output: [1, 6, 2048]"]
 ```
 
-The input and output of every block have the same shape: `[1, 6, 2048]`. The information gets richer and more contextual with each layer, but the tensor dimensions never change.
-
-Let's walk through every operation inside one block.
+Input and output are both `[1, 6, 2048]`. The representation gets more contextual with each layer, but the shape never changes.
 
 ### 4a: RMSNorm (Pre-Attention)
 
-Before attention, the input is normalized. **RMSNorm** scales each vector so its root-mean-square equals 1, then multiplies by a learned weight vector:
+Before attention, the input is normalized. **RMSNorm** scales each vector so its root mean square is 1, then multiplies by a learned weight vector:
 
-```
+```text
 Input x: [1, 6, 2048]
 
 Step 1: Square each element
@@ -149,19 +140,19 @@ Step 4: Scale and apply learned weights
   output = (x * norm) * weight            → [1, 6, 2048]
 ```
 
-The `weight` vector is `[2048]` - one learnable scale per dimension. This normalization stabilizes training by preventing activations from growing or shrinking as they pass through layers.
+`weight` is `[2048]`, one learned scale per dimension. Normalization keeps activations from growing or shrinking as they pass through layers.
 
-Why not LayerNorm? RMSNorm skips the mean-centering step (subtracting the mean before scaling). This is simpler, faster, and works just as well in practice.
+RMSNorm differs from LayerNorm in skipping the mean-centering step and the bias. It is simpler and faster, and works as well in practice.
 
 ### 4b: Self-Attention
 
-This is the core mechanism - where each token looks at all previous tokens and decides what's relevant. It has five sub-steps.
+This is where each token looks at itself and all previous tokens and decides what is relevant. It has six sub-steps.
 
 #### 4b-i: QKV Projections
 
-Three linear projections create **queries**, **keys**, and **values** from the normalized input:
+Three linear projections create **queries**, **keys** and **values** from the normalized input:
 
-```
+```text
 Input: [1, 6, 2048]
 
 Q = input @ W_q    W_q: [2048, 2048]  → Q: [1, 6, 2048]
@@ -169,23 +160,23 @@ K = input @ W_k    W_k: [2048, 256]   → K: [1, 6, 256]
 V = input @ W_v    W_v: [2048, 256]   → V: [1, 6, 256]
 ```
 
-Notice K and V are much smaller than Q. This is **Grouped-Query Attention (GQA)**: 32 query heads but only 4 KV heads. Each KV head is shared by 8 query heads. This cuts KV memory by 8× with minimal quality loss.
+K and V are much smaller than Q. This is **Grouped-Query Attention (GQA)**: 32 query heads but only 4 KV heads, each shared by 8 query heads. It cuts KV memory by 8× with minimal quality loss.
 
-The projections are reshaped into multi-head format:
+The projections are reshaped into heads:
 
-```
+```text
 Q: [1, 6, 2048] → [1, 6, 32, 64]    (32 query heads × 64 dims each)
 K: [1, 6, 256]  → [1, 6, 4, 64]     (4 KV heads × 64 dims each)
 V: [1, 6, 256]  → [1, 6, 4, 64]     (4 KV heads × 64 dims each)
 ```
 
-Each head operates on 64 dimensions independently. The idea is that different heads learn to attend to different types of relationships - one head might track syntactic dependencies, another semantic similarity, another coreference.
+Each head works on its own 64 dimensions, so different heads can learn different relationships: one might track syntactic dependencies, another coreference.
 
-#### 4b-ii: RoPE (Position Encoding)
+#### 4b-ii: RoPE
 
-Now RoPE is applied to Q and K (not V - values carry content, not position):
+RoPE is applied to Q and K. V is left alone, because position only needs to affect the scores:
 
-```
+```text
 For each token at position p:
   For each dimension pair (d, d+32) in the 64-dim head:
     angle = p * freq_d
@@ -193,15 +184,15 @@ For each token at position p:
     q_rotated[d+32] = q[d+32] * cos(angle) + q[d] * sin(angle)
 ```
 
-After rotation, the dot product between any two queries/keys depends on their **relative** distance, not their absolute positions. Token at position 3 attending to position 1 produces the same geometric relationship as position 100 attending to position 98.
+After rotation, the dot product of a query and a key depends on their positions only through the **relative** offset. Position 3 attending to position 1 gets the same rotation as position 100 attending to position 98.
 
 Shapes are unchanged: Q stays `[1, 6, 32, 64]`, K stays `[1, 6, 4, 64]`.
 
 #### 4b-iii: KV Cache Write
 
-During generation, we don't want to recompute K and V for every previous token on every step. The **KV cache** stores them:
+During generation, recomputing K and V for every previous token at every step would be wasted work. The **KV cache** stores them:
 
-```
+```text
 cache_k: [1, 2048, 4, 64]   (pre-allocated for max sequence length)
 cache_v: [1, 2048, 4, 64]
 
@@ -214,33 +205,33 @@ Read back full history:
   V = cache_v[:, 0:6]  → [1, 6, 4, 64]
 ```
 
-During prefill (first pass), this is a no-op - we write and immediately read back the same values. The cache pays off during decode, when we only compute K and V for the one new token and read the rest from cache.
+On the first pass this buys nothing: we write and read back the same values. It pays off during decode, when K and V are computed for the one new token and the rest come from the cache.
 
 #### 4b-iv: Attention Score Computation
 
-Now Q and K are transposed to put the head dimension first, and we compute attention scores:
+Q, K and V are transposed to put the head dimension first, and K and V are expanded to match the query heads:
 
-```
+```text
 Q: [1, 6, 32, 64] → transpose → [1, 32, 6, 64]
-K: [1, 6, 4, 64]  → expand to match Q heads → [1, 32, 6, 64]
-V: [1, 6, 4, 64]  → expand to match Q heads → [1, 32, 6, 64]
+K: [1, 6, 4, 64]  → transpose, repeat each head 8× → [1, 32, 6, 64]
+V: [1, 6, 4, 64]  → transpose, repeat each head 8× → [1, 32, 6, 64]
 ```
 
-The GQA expansion repeats each KV head 8 times to match the 32 query heads. Head 0's K/V is shared by query heads 0–7, head 1's by query heads 8–15, etc.
+KV head 0 serves query heads 0–7, KV head 1 serves query heads 8–15, and so on.
 
 Scaled dot-product attention:
 
-```
+```text
 scores = (Q @ K^T) / sqrt(64)    → [1, 32, 6, 6]
 ```
 
-This is a 6×6 matrix for each of the 32 heads. Entry `[i, j]` is how much token `i` attends to token `j`. The `sqrt(64)` scaling prevents the dot products from becoming too large (which would push softmax into saturation, producing near-one-hot attention patterns).
+That is a 6×6 matrix for each of the 32 heads. Entry `[i, j]` is how strongly token `i` attends to token `j`, before normalization. Dividing by `sqrt(64)` keeps the dot products from growing with head size, which would saturate the softmax into near-one-hot patterns.
 
 #### 4b-v: Causal Mask and Softmax
 
-A **causal mask** prevents tokens from attending to future positions. This is what makes the model autoregressive - token 3 can only see tokens 0, 1, 2, and 3:
+A **causal mask** stops tokens from attending to future positions. This is what makes the model autoregressive. Token 3 can see tokens 0, 1, 2 and 3:
 
-```
+```text
 mask = [
   [  0, -inf, -inf, -inf, -inf, -inf],
   [  0,    0, -inf, -inf, -inf, -inf],
@@ -253,57 +244,57 @@ mask = [
 scores = scores + mask
 ```
 
-Adding negative infinity before softmax ensures those positions get zero attention weight:
+Negative infinity before softmax becomes zero attention weight:
 
-```
+```text
 attn_weights = softmax(scores, dim=-1)  → [1, 32, 6, 6]
 ```
 
-Each row sums to 1.0. The last token ("is") can attend to all 6 tokens, but the first token ("The") can only attend to itself.
+Each row sums to 1.0. The last token ("is") attends over all 6 positions. The first (BOS) can attend only to itself.
 
 #### 4b-vi: Weighted Sum and Output Projection
 
-The attention weights select a weighted combination of value vectors:
+The attention weights take a weighted combination of value vectors:
 
-```
+```text
 attn_output = attn_weights @ V    → [1, 32, 6, 64]
 ```
 
-For the "is" token (position 5), this is a weighted sum of all 6 value vectors, where the weights reflect which tokens the model decided are most relevant for predicting what comes after "is".
+For "is" (position 5), this is a weighted sum of all 6 value vectors, weighted by how relevant each token is to predicting what follows "is".
 
-Reshape back and project:
+Reshape and project:
 
-```
+```text
 attn_output: [1, 32, 6, 64] → transpose → [1, 6, 32, 64] → reshape → [1, 6, 2048]
 
 output = attn_output @ W_o    W_o: [2048, 2048]  → [1, 6, 2048]
 ```
 
-The output projection `W_o` mixes information across heads, allowing them to collaborate.
+The output projection `W_o` mixes information across heads.
 
 ### 4c: Residual Connection (Post-Attention)
 
-The attention output is **added** to the original block input:
+The attention output is **added** to the block input:
 
-```
+```text
 h = x + attention(RMSNorm(x))    → [1, 6, 2048]
 ```
 
-The residual connection is critical. It creates a direct path for gradients to flow backward through the entire network, enabling deep models (22+ layers) to train effectively. It also means each layer only needs to learn the *difference* from the input, not the entire representation from scratch.
+The residual connection gives gradients a direct path back through the network, which is what lets deep models train. It also means each layer only has to learn a *change* to the representation, not the whole thing.
 
 ### 4d: RMSNorm (Pre-FFN)
 
-Another normalization, identical in structure to 4a, with its own learned weights:
+Same structure as 4a, with its own learned weights:
 
-```
+```text
 normed = RMSNorm(h)    → [1, 6, 2048]
 ```
 
 ### 4e: Feed-Forward Network (SwiGLU)
 
-The FFN is where the model does its "thinking" - transforming each token's representation independently (no cross-token interaction, unlike attention). Modern LLMs use **SwiGLU**, a gated variant:
+The FFN transforms each token's representation independently, with no cross-token interaction. This model uses **SwiGLU**, a gated variant:
 
-```
+```text
 Input: [1, 6, 2048]
 
 gate = input @ W_gate    W_gate: [2048, 5632]  → [1, 6, 5632]
@@ -314,198 +305,191 @@ activated = SiLU(gate) * up                     → [1, 6, 5632]
 output = activated @ W_down  W_down: [5632, 2048]  → [1, 6, 2048]
 ```
 
-Three things happen here:
+1. **Expansion.** The dimension grows from 2,048 to 5,632 (2.75×), giving the layer more capacity.
+2. **Gating.** `SiLU(gate) * up` is an element-wise product. The gate projection learns *which dimensions to pass*. Where the gate is near zero, the dimension is suppressed. This is more expressive than one activation applied to everything.
+3. **Compression.** The result is projected back to 2,048 dimensions.
 
-1. **Expansion.** The hidden dimension expands from 2,048 to 5,632 (2.75×). This gives the model more room to compute - more dimensions means more capacity to represent complex functions.
-
-2. **Gating.** `SiLU(gate) * up` is element-wise multiplication. The gate projection, after passing through the SiLU activation (a smooth version of ReLU), learns *which dimensions to activate*. Dimensions where the gate is near zero are suppressed. This is more expressive than applying a single activation function to everything.
-
-3. **Compression.** The result is projected back down to 2,048 dimensions.
-
-SiLU (Sigmoid Linear Unit) is defined as `x * sigmoid(x)`. Unlike ReLU, it's smooth and allows small negative values through, which empirically helps training.
+SiLU (Sigmoid Linear Unit) is `x * sigmoid(x)`. Unlike ReLU it is smooth and lets small negative values through.
 
 ### 4f: Residual Connection (Post-FFN)
 
-```
+```text
 output = h + FFN(RMSNorm(h))    → [1, 6, 2048]
 ```
 
-Same pattern as post-attention. The block output has the same shape as the input: `[1, 6, 2048]`.
-
-This block repeats 22 times, each layer refining the token representations. (What the layers specialize in is covered in [What Each Layer Contributes](#what-each-layer-contributes) below.)
+The block output has the same shape as its input, and the block repeats 22 times. What the layers specialize in is covered in [What Each Layer Contributes](#what-each-layer-contributes).
 
 ## Step 5: Final Normalization
 
 After all 22 blocks, one more RMSNorm:
 
-```
+```text
 h: [1, 6, 2048]  →  RMSNorm  →  [1, 6, 2048]
 ```
 
-This stabilizes the final hidden states before they're projected to vocabulary logits.
-
 ## Step 6: The LM Head
 
-The **language model head** is a linear projection from the hidden dimension back to the vocabulary size:
+The **language model head** is a linear projection from the hidden dimension to the vocabulary size:
 
-```
+```text
 lm_head.weight: [32000, 2048]
 
 logits = h @ lm_head.weight^T    → [1, 6, 32000]
 ```
 
-Each of the 6 token positions now has 32,000 scores - one for every token in the vocabulary. The score at position `[0, 5, 8756]` represents how strongly the model believes token 8756 should follow the "is" token, given all the context.
+Each of the 6 positions now has 32,000 scores, one per vocabulary entry. The score at `[0, 5, 3681]` is how strongly the model favours token 3681 as the token after "is".
 
-Many models **tie** the LM head weights to the embedding table. The embedding matrix maps token IDs to vectors; the LM head maps vectors back to token IDs. Using the same matrix for both ensures the input and output spaces are consistent.
+Many models **tie** the LM head to the embedding table, using one matrix to map token IDs to vectors and vectors back to token scores. TinyLlama keeps them separate.
 
 ## Step 7: Sampling
 
-We only care about the logits at the **last position** - position 5, after "is". This gives us a vector of 32,000 raw scores:
+Only the logits at the **last position** matter, position 5, after "is":
 
-```
+```text
 last_logits = logits[0, -1, :]    → [32000]
 ```
 
-These raw logits might look like:
+Illustrative values:
 
-```
-Token 1 (""):       -2.1
-Token 2 ("the"):    -1.3
+```text
+Token 2 ("</s>"):       -2.1
+Token 278 ("the"):      -1.3
 ...
-Token 8756 ("Paris"):  8.7    ← highest
-Token 8757 ("Lyon"):   4.2
-Token 8758 ("Berlin"): 3.1
+Token 3681 ("Paris"):    8.7    ← highest
+Token 5115 ("Berlin"):   6.4
+Token 9184 ("Rome"):     6.1
+Token 22105 ("Lyon"):    6.7
 ...
-Token 31999 ("zzz"):  -15.3
 ```
 
 ### Temperature
 
-Temperature scales the logits before converting to probabilities. It controls randomness:
+Temperature scales the logits before they become probabilities. It controls randomness:
 
-```
+```text
 scaled = last_logits / temperature
 ```
 
-- `temperature = 0` → pick the argmax (greedy, deterministic)
-- `temperature = 0.7` → sharpen the distribution, favor high-probability tokens
-- `temperature = 1.5` → flatten the distribution, more randomness
+- `temperature = 0`: handled as a special case, pick the argmax (greedy, deterministic)
+- `temperature = 0.7`: sharpens the distribution toward high-probability tokens
+- `temperature = 1.5`: flattens the distribution, more randomness
 
 ### Softmax
 
-Logits are converted to a probability distribution:
+Softmax converts the scaled logits to a probability distribution:
 
-```
+```text
 probs = softmax(scaled)    → [32000], sums to 1.0
 ```
 
-After softmax with temperature 0.7, "Paris" might have probability 0.82, "Lyon" 0.05, "Berlin" 0.03, etc.
+With temperature 0.7 and the logits above, "Paris" might get 0.82, "Lyon" 0.05, "Berlin" 0.03, with the rest spread over the tail.
 
 ### Top-k and Top-p Filtering
 
-Before sampling, low-probability tokens are removed:
+Before sampling, low-probability tokens are removed and the remainder is renormalized.
 
-**Top-k** keeps only the k highest-scoring tokens:
-```
+**Top-k** keeps the k highest-scoring tokens:
+
+```text
 Keep top 50 tokens, set the rest to probability 0.
 ```
 
-**Top-p** (nucleus sampling) keeps the smallest set whose cumulative probability exceeds p:
-```
-Sort by probability descending.
-Token "Paris" (0.82) - cumulative: 0.82 → keep
-Token "Lyon" (0.05) - cumulative: 0.87 → keep
-Token "Berlin" (0.03) - cumulative: 0.90 → keep (just crossed p=0.9)
-Token "Rome" (0.02) - cumulative: 0.92 → remove
+**Top-p** (nucleus sampling) keeps the smallest set whose cumulative probability reaches p:
+
+```text
+Sort by probability descending, p = 0.9.
+Token "Paris"  (0.82), cumulative 0.82 → keep
+Token "Lyon"   (0.05), cumulative 0.87 → keep
+Token "Berlin" (0.03), cumulative 0.90 → keep (reached p)
+Token "Rome"   (0.02)                  → remove
 ...all remaining → remove
 ```
 
-Top-p is adaptive - when the model is confident, only 1–3 tokens survive. When it's uncertain, dozens might pass.
+Top-p adapts. When the model is confident, 1 to 3 tokens survive. When it is uncertain, dozens might.
 
 ### Token Selection
 
-Finally, a token is sampled from the filtered distribution:
+A token is drawn from the filtered distribution:
 
-```
-next_token = multinomial(filtered_probs)    → 8756 ("Paris")
+```text
+next_token = multinomial(filtered_probs)    → 3681 ("Paris")
 ```
 
-With greedy decoding (temperature 0), this is always the argmax. With stochastic sampling, it's random weighted by the probabilities.
+Greedy decoding always returns the argmax. Stochastic sampling picks at random, weighted by the probabilities.
 
 ## Step 8: The Autoregressive Decode Loop
 
-We have our first generated token: "Paris" (ID 8756). Now the process repeats - but with a critical optimization.
+The first generated token is "Paris" (ID 3681). The process now repeats, with one optimization.
 
 ### Prefill vs. Decode
 
-The first pass (processing the full prompt) is called **prefill**. It processes all 6 tokens in parallel - a single batched forward pass through all 22 layers. This is fast because modern GPUs excel at large matrix multiplications.
+The first pass over the full prompt is **prefill**. All 6 tokens go through the 22 layers in one batched forward pass.
 
-Every subsequent pass is a **decode** step. We only feed the single newly generated token:
+Every later pass is a **decode** step. Only the newly generated token is fed in:
 
+```text
+Input: [1, 1]  (just token 3681, "Paris")
 ```
-Input: [1, 1]  (just token 8756, "Paris")
-```
 
-This single token passes through all 22 layers, but at each attention step:
+It passes through all 22 layers, and at each attention step:
 
 1. Compute Q, K, V for this one token
 2. Write K, V into the cache at position 6
 3. Read the **full** cache (positions 0–6) for K, V
-4. Compute attention: this token attending to all 7 tokens (6 prompt + 1 new)
+4. Compute attention from this token to all 7 tokens (6 prompt + 1 new)
 
-```
+```text
 Q: [1, 1, 32, 64]    (one token's queries)
 K: [1, 7, 4, 64]     (seven tokens' keys, from cache)
 V: [1, 7, 4, 64]     (seven tokens' values, from cache)
 
-scores = Q @ K^T      → [1, 32, 1, 7]   (one query attending to 7 keys)
-attn = softmax(scores) @ V  → [1, 32, 1, 64]
+scores = Q @ K^T / sqrt(64)  → [1, 32, 1, 7]   (one query, 7 keys)
+attn = softmax(scores) @ V   → [1, 32, 1, 64]
 ```
 
-No causal mask is needed during decode - there's only one query position, and it's allowed to see everything before it.
+No causal mask is needed. There is one query position and it may see everything before it.
 
-The KV cache is why decode is fast: we compute Q, K, V for **one** token instead of recomputing for all previous tokens. Without the cache, generating N tokens means O(N²) token forward passes, because step t reprocesses all t tokens (and O(N³) attention work, since each of those passes is itself quadratic). With the cache, each step processes one token and attends over the cache: O(N) per step, O(N²) total.
+Without the cache, generating N tokens takes O(N²) token forward passes, because step t reprocesses all t tokens (and O(N³) attention work, since each pass is itself quadratic). With the cache, each step processes one token and attends over the cache: O(N) per step, O(N²) total.
 
 ### The Full Loop
 
-```
-Step 0 (prefill):  Input [1, 464, 6361, 302, 6629, 374]  → Predict: "Paris"
-Step 1 (decode):   Input [8756]                           → Predict: "."
-Step 2 (decode):   Input [13]                             → Predict: EOS
+```text
+Step 0 (prefill):  Input [1, 450, 7483, 310, 3444, 338]  → Predict: "Paris"
+Step 1 (decode):   Input [3681]                          → Predict: "."
+Step 2 (decode):   Input [29889]                         → Predict: EOS
 ```
 
 At each decode step:
+
 1. Feed the last generated token through all 22 layers
 2. Use the KV cache for all previous context
-3. Extract logits at the last (only) position
+3. Take the logits at the last (only) position
 4. Sample the next token
-5. Check if it's EOS - if yes, stop. If no, go to step 1.
+5. If it is EOS, stop. Otherwise go to 1.
 
 ### The Speed Profile
-
-The two phases have very different performance characteristics:
 
 | Phase | Tokens Processed | Bottleneck | Speed |
 |-------|-----------------|------------|-------|
 | Prefill | All prompt tokens at once | Compute (large matmuls) | Fast (thousands of tok/s on GPU) |
 | Decode | One token at a time | Memory bandwidth (reading weights + KV cache) | Slow (tens to low hundreds of tok/s on GPU) |
 
-Prefill is **compute-bound** - the GPU does massive matrix multiplications on all prompt tokens in parallel. Decode is **memory-bandwidth-bound** - for each token the GPU streams every weight matrix (plus the growing KV cache) from memory, but only does a small amount of compute with it. At short contexts the weights dominate that traffic; at long contexts the KV cache catches up. This is why you see much higher tokens/second for prefill than decode in inference benchmarks.
+Prefill is **compute-bound**: the GPU runs large matrix multiplications over all prompt tokens in parallel. Decode is **memory-bandwidth-bound**: for each token the GPU streams every weight matrix, plus the growing KV cache, from memory and does little compute with it. At short contexts the weights dominate that traffic. At long contexts the KV cache catches up. This is why inference benchmarks show much higher tokens per second for prefill than for decode.
 
-## Step 9: EOS - When to Stop
+## Step 9: EOS
 
-The model has a special **end-of-sequence (EOS)** token in its vocabulary. When this token is sampled as the next prediction, generation stops:
+The vocabulary contains a special **end-of-sequence (EOS)** token. When it is sampled, generation stops:
 
-```
+```python
 if next_token == tokenizer.eos_token_id:
     break
 ```
 
-If the model doesn't produce EOS, generation continues until it hits the configured `max_tokens` limit. Different models use different EOS tokens - some use `</s>`, others use `<|endoftext|>`, others use `<|im_end|>`. The tokenizer knows which one to look for.
+If the model never produces EOS, generation runs until the configured `max_tokens` limit or the context window (2,048 tokens for this model). EOS tokens differ between models: `</s>` (ID 2 here), `<|endoftext|>`, `<|im_end|>`. The tokenizer config says which one to look for.
 
 ## The Complete Data Flow
 
-Let's trace the exact tensor shapes through the entire forward pass for our 6-token prompt:
+Tensor shapes through the whole forward pass for the 6-token prompt:
 
 ```mermaid
 graph TD
@@ -525,12 +509,12 @@ graph TD
     D9 --> E["final RMSNorm: [1, 6, 2048]"]
     E --> F["lm_head: [1, 6, 32000]"]
     F --> G["logits[:, -1, :]: [32000]"]
-    G -->|temperature, top-k, top-p, sample| H["next token: 8756"]
+    G -->|temperature, top-k, top-p, sample| H["next token: 3681"]
 ```
 
 ## Parameter Count
 
-Where do the ~1.1 billion parameters live?
+Where the ~1.1 billion parameters live:
 
 | Component | Shape | Params | Count |
 |-----------|-------|--------|-------|
@@ -546,32 +530,30 @@ Where do the ~1.1 billion parameters live?
 | Final RMSNorm | [2048] | 2K | ×1 |
 | LM Head | [32000, 2048] | 65.5M | ×1 (often tied to embedding) |
 
-The bulk of parameters (~88%) are in the per-layer weight matrices, and the FFN dominates them: 34.6M per layer for the three SwiGLU projections versus 9.4M for all four attention projections. GQA is part of why attention is so cheap here. TinyLlama keeps the embedding table and LM head as separate 65.5M matrices; models that tie them count that matrix once.
+Each layer has about 44.0M parameters, so the 22 layers hold 969M of the 1,100M total (~88%). The FFN dominates: 34.6M per layer for the three SwiGLU projections against 9.4M for all four attention projections. GQA is part of why attention is so cheap here. The embedding table and LM head are separate 65.5M matrices in TinyLlama. Models that tie them count that matrix once.
 
 ## What Each Layer Contributes
 
-A natural question: what does each of the 22 layers actually *do*? This is where understanding the architecture pays off. Research on LLM interpretability, plus my own experience tracing activations in nanollama, suggests a rough division:
+Interpretability research, plus my own experience tracing activations in nanollama, suggests a rough division of labour across the 22 layers. The boundaries are not sharp and the layer ranges are approximate:
 
-**Layers 1–3: Token-level features.** The model identifies basic properties - is this a noun, a verb, a punctuation mark? Is it capitalized? What language is it?
+**Layers 1–3: Token-level features.** Basic properties: noun, verb or punctuation, capitalization, language.
 
-**Layers 4–8: Local patterns.** Bigram and trigram patterns emerge. The model recognizes "capital of" as a prepositional phrase, "France" as a proper noun entity.
+**Layers 4–8: Local patterns.** Bigram and trigram patterns emerge. The model recognizes "capital of" as a phrase and "France" as a named entity.
 
-**Layers 9–16: Relational reasoning.** The model connects "capital" to "France" across the attention mechanism. It retrieves the factual association: France → capital → Paris. The attention heads in these layers show strong entity-attribute patterns.
+**Layers 9–16: Relational reasoning.** Attention connects "capital" to "France" and the model retrieves the association France → capital → Paris. Heads in these layers show strong entity-attribute patterns.
 
-**Layers 17–20: Prediction formation.** The representation at the "is" position converges toward tokens that complete the sentence. Multiple candidate predictions are refined across layers.
+**Layers 17–20: Prediction formation.** The representation at the "is" position converges toward tokens that complete the sentence. Candidate predictions are refined across layers.
 
-**Layers 21–22: Final refinement.** The model commits to "Paris" and adjusts the logit distribution to give it high confidence. These layers often sharpen the prediction rather than changing it.
+**Layers 21–22: Final refinement.** The model commits to "Paris" and sharpens the logit distribution. These layers mostly sharpen the prediction, not change it.
 
-The residual stream carries all of this forward. Information from layer 3 ("France is an entity") is still present in layer 22 - it doesn't need to be recomputed, just refined.
+The residual stream carries all of this forward. What layer 3 wrote ("France is an entity") is still available at layer 22.
 
-## Key Takeaways
+## What the Trace Shows
 
-**An LLM is simpler than it looks.** Once you strip away the jargon, it's an embedding lookup followed by a cascade of matrix multiplications. Attention is matmul + softmax + matmul. FFN is matmul + activation + matmul. Repeated 22 times with residual connections. The complexity is in the *scale* and *training*, not in the forward pass itself.
+**An LLM is simpler than it looks.** It is an embedding lookup followed by a cascade of matrix multiplications. Attention is matmul + softmax + matmul. The FFN is matmul + activation + matmul. That repeats 22 times with residual connections. The complexity is in the *scale* and the *training*, not the forward pass.
 
-**The model never "understands" text.** It operates on vectors - 2,048-dimensional points in a learned space. The fact that "Paris" emerges as the prediction is because the training process arranged the weight matrices such that this specific cascade of multiplications, applied to this specific input, produces a high score for token 8756.
+**The model never "understands" text.** It operates on vectors: 2,048-dimensional points in a learned space. "Paris" comes out because training arranged the weight matrices so that this cascade of multiplications, applied to this input, produces a high score for token 3681.
 
-**The KV cache is the key inference optimization.** Generate 100 tokens from a 100-token prompt without it, and every step reprocesses the whole growing sequence: 100 + 101 + ... + 199 = ~15,000 token positions through the full model. With it, you process the 100 prompt tokens once, then one token per step: ~200. That's roughly a 75× reduction.
+**The KV cache is the key inference optimization.** Generate 100 tokens from a 100-token prompt without it, and every step reprocesses the whole growing sequence: 100 + 101 + ... + 199 ≈ 15,000 token positions through the full model. With it, you process the 100 prompt tokens once, then one token per step: about 200. That is roughly a 75× reduction.
 
-**Attention is where tokens interact.** The FFN processes each token independently. Only the attention mechanism allows information to flow between token positions. This is why attention patterns are so studied - they reveal what the model considers relevant.
-
-**Every generated token is a fresh decision.** The model doesn't have a "plan" for the full response. It generates "Paris", feeds it back in, and then decides what comes next. The appearance of coherent multi-sentence responses emerges from the model consistently making good single-token predictions conditioned on the growing context.
+**Every generated token is a separate decision.** The model emits one token, feeds it back in, and decides again. Nothing carries over between steps except the growing context and its cached keys and values. Coherent multi-sentence output comes from consistently good single-token predictions conditioned on that context.

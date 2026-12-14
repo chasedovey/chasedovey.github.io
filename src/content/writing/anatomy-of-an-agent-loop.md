@@ -1,22 +1,15 @@
 ---
 title: "Anatomy of an Agent Loop"
-description: "What makes an AI agent different from a chatbot is one while loop. Here's how to build one from scratch in Python - tools, state, error recovery, and the core loop that powers every AI coding agent."
+description: "Building an AI coding agent from scratch in Python: the core loop, a tool registry, state, guardrails and error recovery."
 date: 2026-03-15
-source: "cdovey.dev"
 ---
-## Introduction
-
 The difference between a chatbot and an agent is one `while` loop.
 
-A chatbot takes a message, calls the model, and returns the response. An agent takes a message, calls the model, **executes whatever tools the model asks for**, feeds the results back, and lets the model keep going until it decides the task is done. That inner loop - call model, execute tools, repeat - is the mechanism that turns a text generator into something that can read files, run commands, and modify code autonomously.
+A chatbot takes a message, calls the model, and returns the response. An agent takes a message, calls the model, **executes whatever tools the model asks for**, feeds the results back, and lets the model keep going until it decides the task is done. That inner loop is what turns a text generator into something that can read files, run commands and modify code.
 
-After building [TinyClaw](/writing/building-an-ai-agent-platform-from-scratch/) and studying implementations like [nanodeepagent](https://github.com/chrispangg/nanodeepagent), I realized the core pattern is simple enough to fit in a single file. The complexity in production agents comes from hardening that pattern - retries, security, streaming, persistence - not from the pattern itself.
-
-This post builds a working agent from scratch in Python. We'll start with the bare loop and progressively add the pieces that matter: a tool registry, state management, conversation history, error handling, and a token budget. By the end, you'll have a complete agent you can run and a clear mental model of how every AI coding agent works under the hood.
+After building [TinyClaw](/writing/building-an-ai-agent-platform-from-scratch/) and studying implementations like [nanodeepagent](https://github.com/chrispangg/nanodeepagent), I found the core pattern fits in a single file. The complexity in production agents comes from hardening it (retries, security, streaming, persistence), not from the pattern itself.
 
 ## The Core Loop
-
-Here's the agent loop reduced to its essence:
 
 ```mermaid
 graph TD
@@ -29,7 +22,7 @@ graph TD
     D -->|No| G[Return text response to user]
 ```
 
-In Python, that's about 15 lines:
+As a Python sketch, with the helpers left undefined for now:
 
 ```python
 def agent_loop(user_message: str, history: list, tools: dict) -> str:
@@ -48,11 +41,11 @@ def agent_loop(user_message: str, history: list, tools: dict) -> str:
         history.append({"role": "user", "content": results})
 ```
 
-That's the skeleton. Every AI coding agent - Claude Code, Cursor, Copilot - runs this loop. Let's fill in each piece.
+Claude Code, Cursor and Copilot's agent mode all run some version of this loop. The rest of this article fills in each piece against Anthropic's Messages API, where the model asks for tools with `tool_use` content blocks and the results go back as `tool_result` blocks in a `user` message. Other providers use different shapes for the same idea. OpenAI's Chat Completions API, for example, puts `tool_calls` on the assistant message and takes each result as a separate message with role `tool`.
 
 ## Building the Tool Registry
 
-Tools are the agent's hands. Without them, it's just a chatbot. The tool registry maps tool names to their implementation and schema:
+The tool registry maps tool names to an implementation and a schema:
 
 ```python
 import json
@@ -98,8 +91,8 @@ def tool_grep(pattern: str, path: str = ".") -> str:
     """Search files for a regex pattern."""
     try:
         result = subprocess.run(
-            ["grep", "-rn", pattern, path, "--include=*.py", "--include=*.ts",
-             "--include=*.js", "--include=*.md"],
+            ["grep", "-rnE", "--include=*.py", "--include=*.ts",
+             "--include=*.js", "--include=*.md", "-e", pattern, path],
             capture_output=True, text=True, timeout=10
         )
         lines = result.stdout.strip().splitlines()[:50]
@@ -108,11 +101,11 @@ def tool_grep(pattern: str, path: str = ".") -> str:
         return "error: search timed out"
 ```
 
-Each tool follows the same contract: **take arguments, return a string**. Errors are returned as strings, not raised as exceptions. This is a deliberate design choice - the model reads the error message, understands what went wrong, and adapts. An exception would crash the loop; an error string lets the agent self-correct.
+Each tool follows the same contract: **take arguments, return a string**. Expected failures come back as strings, not exceptions. The model reads the error message, works out what went wrong, and adapts. An uncaught exception would crash the loop.
 
 ### The Schema
 
-The model needs to know what tools are available and how to call them. We define the schema alongside the implementations:
+The model needs to know what tools exist and how to call them. The schemas sit next to the implementations:
 
 ```python
 TOOLS = {
@@ -195,11 +188,11 @@ TOOLS = {
 }
 ```
 
-The schema descriptions are what the model reads to decide which tool to use. Vague descriptions lead to wrong tool selection. Precise descriptions - like "The old string must appear exactly once" for edit - help the model call tools correctly on the first try.
+The descriptions are what the model reads to choose a tool. Vague descriptions lead to wrong tool selection. Precise ones, like "The old string must appear exactly once" for `edit`, help the model get the call right the first time.
 
 ## State Management
 
-An agent needs to track more than just the conversation. Here's a state class that holds everything the loop needs:
+An agent tracks more than the conversation. This class holds everything the loop needs:
 
 ```python
 from dataclasses import dataclass, field
@@ -208,6 +201,7 @@ from time import time
 @dataclass
 class AgentState:
     history: list = field(default_factory=list)
+    iterations: int = 0
     tool_calls_total: int = 0
     tokens_used: int = 0
     start_time: float = field(default_factory=time)
@@ -224,22 +218,22 @@ class AgentState:
         self.history.append({"role": "user", "content": results})
 
     def should_stop(self) -> str | None:
-        if self.tool_calls_total >= self.max_iterations:
+        if self.iterations >= self.max_iterations:
             return f"Hit max iterations ({self.max_iterations})"
         if self.tokens_used >= self.max_tokens:
             return f"Hit token budget ({self.max_tokens:,})"
         return None
 ```
 
-Two guardrails matter for production agents:
+Two guardrails:
 
-**Max iterations** prevents runaway loops. Without it, a model that keeps calling tools in a cycle (read -> edit -> read -> edit...) runs forever. Fifty iterations is generous for most tasks; if the model hasn't finished by then, something is wrong.
+**Max iterations** stops runaway loops. Without it, a model that keeps calling tools in a cycle (read, edit, read, edit) runs forever. Fifty model calls per task is generous. If the model hasn't finished by then, something is wrong.
 
-**Token budget** prevents cost explosions. Every API call sends the full conversation history. A long session with many tool calls accumulates tokens fast. Tracking cumulative usage and stopping at a budget keeps costs predictable.
+**Token budget** caps cost. Every API call sends the full conversation history, so a long session with many tool calls accumulates tokens fast. Tracking cumulative usage across the session and stopping at a budget keeps costs predictable.
 
 ## Calling the Model
 
-The API call sends the conversation history and tool definitions, and returns the model's response:
+The API call sends the conversation history and tool definitions and returns the model's response:
 
 ```python
 import httpx
@@ -275,15 +269,15 @@ def call_model(state: AgentState, tools: dict, api_key: str) -> dict:
     return data
 ```
 
-The model returns a response with a `content` array containing `text` blocks and/or `tool_use` blocks, plus a `stop_reason` that tells us why the model stopped generating:
+The response has a `content` array of `text` and `tool_use` blocks, plus a `stop_reason`. The main values:
 
-- `"end_turn"` - the model finished its response (no more tool calls)
-- `"tool_use"` - the model wants to use tools and is waiting for results
-- `"max_tokens"` - the model hit the token limit mid-response
+- `"end_turn"`: the model finished its response
+- `"tool_use"`: the model wants to use tools and is waiting for results
+- `"max_tokens"`: the model hit the output limit mid-response
 
 ## Executing Tool Calls
 
-When the model returns `tool_use` blocks, we execute each one and package the results:
+When the model returns `tool_use` blocks, execute each one and package the results:
 
 ```python
 def execute_tool_calls(response: dict, tools: dict, state: AgentState) -> list:
@@ -323,17 +317,15 @@ def execute_tool_calls(response: dict, tools: dict, state: AgentState) -> list:
     return results
 ```
 
-Three important details here:
+Three details:
 
-**Output truncation.** A single `grep` or `bash` call can return megabytes of text. Dumping all of that into the conversation history fills the context window in one turn. Truncating to 30K characters prevents a single tool result from crowding out the rest of the conversation.
+**Output truncation.** A single `grep` or `bash` call can return megabytes of text, enough to fill the context window in one turn. Truncating to 30K characters stops one tool result from crowding out the rest of the conversation.
 
-**Exception catching.** Even though tools are designed to return error strings, unexpected exceptions (permissions errors, encoding issues, missing files) can still occur. The `try/except` ensures the loop never crashes - the error becomes a string the model can read.
+**Exception catching.** Tools return error strings for the failures they expect, but a missing file, a permissions error or a bad argument name from the model still raises. The `try/except` turns those into strings the model can read.
 
-**Tool ID matching.** Each `tool_use` block has a unique `id`. The `tool_result` must reference the same `id` so the model knows which call each result corresponds to. Getting this wrong causes API errors.
+**Tool ID matching.** Each `tool_use` block has a unique `id`, and each `tool_result` must reference it so the model knows which call the result belongs to. Every `tool_use` in an assistant message needs a matching `tool_result` in the next user message, or the API rejects the request.
 
 ## The Complete Agent
-
-Putting all the pieces together:
 
 ```python
 import os, sys
@@ -341,15 +333,19 @@ from pathlib import Path
 
 def run_agent(user_input: str, state: AgentState, tools: dict, api_key: str) -> str:
     state.add_user(user_input)
+    state.iterations = 0  # the iteration cap is per task; the token budget is per session
 
     while True:
         # Check guardrails
         stop_reason = state.should_stop()
         if stop_reason:
-            return f"[Agent stopped: {stop_reason}]"
+            message = f"[Agent stopped: {stop_reason}]"
+            print(message)
+            return message
 
         # Call the model
         response = call_model(state, tools, api_key)
+        state.iterations += 1
 
         # Extract text for display
         for block in response["content"]:
@@ -405,9 +401,11 @@ if __name__ == "__main__":
     main()
 ```
 
+The loop keys off the presence of `tool_use` blocks, not `stop_reason`. The assistant message is appended to history exactly as returned, including any blocks the loop does not recognise, which is what the API expects on the next call.
+
 ## What Happens at Runtime
 
-When you type "Add a docstring to every function in utils.py", the agent executes something like this:
+Given "Add a docstring to every function in utils.py", the agent does something like this:
 
 ```mermaid
 sequenceDiagram
@@ -440,16 +438,16 @@ sequenceDiagram
 
     L->>M: Call 5 (history + tool result)
     M->>L: text: "Done. I've added docstrings to all 2 functions in utils.py."
-    Note over L: No tool_use blocks - loop exits
+    Note over L: No tool_use blocks so the loop exits
 
     L->>U: "Done. I've added docstrings to all 2 functions..."
 ```
 
-Five API calls, four tool executions, zero human intervention. The model decided the plan (read first, edit each function, verify), executed it, and reported back. That's the agent loop in action.
+Five API calls, four tool executions, no human intervention. The model chose the plan (read, edit each function, verify), executed it, and reported back.
 
 ## The Conversation History
 
-After that task, the state's history array looks like this:
+After that task, the history looks like this:
 
 ```python
 [
@@ -478,23 +476,25 @@ After that task, the state's history array looks like this:
 ]
 ```
 
-Every API call sends the **full history**. The model sees every previous tool call and result, which is how it chains operations coherently - it remembers what it read, what it changed, and what it verified. This is also why token budgets matter: a long session fills the context window, and you eventually need to truncate or summarize older turns.
+Tool results go back with role `user`, as `tool_result` blocks. When the model makes several tool calls in one response, all their results go in one user message.
+
+Every API call sends the **full history**. The model sees every previous tool call and result, which is how it chains operations: it knows what it read, what it changed and what it verified. The conversation array is the agent's memory, and managing it is the main scaling problem. A long session fills the context window, and eventually older turns have to be truncated or summarized. [Agent Memory Architectures](/writing/agent-memory-architectures/) covers the options.
 
 ## Why This Pattern Works
 
-The agent loop is powerful because of what it *doesn't* prescribe:
+The loop works because of what it leaves out.
 
-**No decision tree.** The code doesn't have `if task == "add docstrings": read(); edit(); verify()`. There's no hardcoded workflow. The model decides the plan at runtime based on the request and the tool results it sees. The same loop handles "fix this bug", "add a feature", "refactor this module", and "explain this code."
+**No decision tree.** The code has no `if task == "add docstrings": read(); edit(); verify()`. The model decides the plan at runtime from the request and the tool results it sees. The same loop handles "fix this bug", "add a feature", "refactor this module" and "explain this code".
 
-**No explicit error recovery.** When `edit` returns `"error: string not found in file"`, the model reads that, realizes it used the wrong string, reads the file again, and tries with the correct text. Recovery is emergent from the loop, not programmed.
+**No explicit error recovery.** When `edit` returns `"error: string not found in file"`, the model reads that, reads the file again, and retries with the correct text. Recovery falls out of the loop. Nothing in the code programs it.
 
-**No fixed step count.** Simple tasks finish in one turn. Complex tasks take 10+. The loop runs until the model responds without tool calls, naturally adapting to task complexity.
+**No fixed step count.** Simple tasks finish in one turn. Complex ones take ten or more. The loop runs until the model responds without tool calls.
 
 ## From Here to Production
 
-This single-file agent works. But production agents add hardening around the same core loop:
+Production agents add hardening around the same loop:
 
-| Concern | Our Agent | Production Agent |
+| Concern | This agent | Production agent |
 |---------|-----------|-----------------|
 | Loop termination | Max iterations + token budget | Same, plus time limits and cost caps |
 | Error handling | Try/except returns error string | Error classification, retries, model fallbacks |
@@ -504,16 +504,6 @@ This single-file agent works. But production agents add hardening around the sam
 | Persistence | In-memory only | Session files, crash recovery, file locking |
 | Tools | Sequential execution | Parallel execution of independent calls |
 
-The core pattern - call model, execute tools, feed results back, repeat - is identical in every single one. If you understand this 200-line Python agent, you understand the architecture that powers Claude Code, Cursor, and every AI coding agent.
+This agent runs `bash` with `shell=True` and no restrictions, so only run it in a directory and on a machine you are willing to let a model modify. [Sandboxing Agent Tool Execution](/writing/sandboxing-agent-tool-execution/) covers the security row. [Building an AI Agent Platform](/writing/building-an-ai-agent-platform-from-scratch/) covers most of the rest.
 
-## Key Takeaways
-
-**The agent loop is embarrassingly simple.** Call the model. If it wants to use tools, execute them and call again. Repeat until it responds with only text. That's the algorithm. Everything else is hardening.
-
-**Tools return strings, not exceptions.** When a tool fails, the error becomes a message the model reads and reacts to. The model becomes its own error handler. This is what makes agents self-correcting without explicit recovery logic.
-
-**The model controls the plan.** Your code doesn't decide what order to call tools or when to stop. The model does. This is why the same loop handles any task without task-specific logic.
-
-**State is just the message history.** The conversation array *is* the agent's memory. Every tool call and result stays in it. The model references earlier results, avoids repeating mistakes, and builds on previous steps. Managing this history (truncation, compaction, token budgets) is the primary scaling challenge.
-
-**Start simple, add layers.** The core agent pattern works in under 200 lines with one dependency (an HTTP client). Streaming, security, persistence, retry logic - these are all additions to the loop, not replacements for it. Build the loop first, harden it later.
+The core pattern (call model, execute tools, feed results back, repeat) is the same in all of them. The agent here is about 300 lines of Python with one dependency, an HTTP client. Streaming, security, persistence and retry logic are additions to the loop, not replacements for it.

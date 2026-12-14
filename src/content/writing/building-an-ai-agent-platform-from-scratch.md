@@ -1,20 +1,17 @@
 ---
 title: "Building an AI Agent Platform"
-description: "A technical deep dive into TinyClaw - a full-featured AI agent platform in ~11K lines of TypeScript. From message pipeline to multi-channel delivery, here's how every layer of an AI assistant system works."
+description: "A walkthrough of TinyClaw, an AI agent platform in about 11K lines of TypeScript, from the message pipeline to multi-channel delivery."
 date: 2026-03-12
-source: "cdovey.dev"
 ---
-## Introduction
+After months of working with AI coding agents like Claude Code and Cursor, I wanted to understand what was happening behind the interfaces. Not the LLM part: I'd built [nanollama](/writing/how-llm-inference-engines-work/) for that. I wanted to understand the platform layer: how a message from WhatsApp ends up as an AI response with tool calls, session memory and security checks.
 
-After spending months working with AI coding agents like Claude Code and Cursor, I wanted to understand what was actually happening behind the interfaces. Not the LLM part - I'd built [nanollama](/writing/how-llm-inference-engines-work/) for that. I wanted to understand the *platform* layer: how does a message from WhatsApp end up as an AI response with tool calls, session memory, and security checks?
+So I built [TinyClaw](https://github.com/chasedovey/tinyclaw), an AI agent platform in about 11K lines of TypeScript, extracted from [OpenClaw's](https://github.com/openclaw/openclaw) core and rebuilt to be readable. It includes a CLI agent, a gateway server, messaging channels (WhatsApp, Telegram, Discord, Slack), a plugin system, Docker sandboxing, persistent memory and a 10-layer security engine.
 
-So I built [TinyClaw](https://github.com/mrcloudchase/tinyclaw) - a full-featured AI agent platform in ~11K lines of TypeScript, extracted from [OpenClaw's](https://github.com/openclaw/openclaw) core and rebuilt to be readable. It includes a CLI agent, a gateway server, messaging channels (WhatsApp, Telegram, Discord, Slack), a plugin system, Docker sandboxing, persistent memory, and a 10-layer security engine.
-
-What surprised me most was how much of the engineering is *not* about the AI model. The model is one function call. The other 10,000 lines handle everything that can go wrong around it - retries, auth failures, session corruption, message dedup, injection attacks, rate limits, and delivery across platforms with different constraints. This post breaks down all of it.
+Most of the engineering is not about the model. The model is one function call. The other 10,000 lines handle what goes wrong around it: retries, auth failures, session corruption, duplicate messages, injection attempts, rate limits, and delivery across platforms with different constraints.
 
 ## The Big Picture
 
-Every AI agent platform solves the same fundamental problem: take user input from *somewhere*, route it through an AI model with tools, and deliver the response back. The complexity comes from all the things that can go wrong in between - and from supporting multiple "somewheres" at once.
+Every agent platform solves the same problem: take user input from somewhere, route it through a model with tools, and deliver the response back. The complexity comes from what can go wrong in between, and from supporting several sources at once.
 
 ```mermaid
 graph TD
@@ -49,11 +46,11 @@ graph TD
     DEL --> CH[Channel Adapter]
 ```
 
-TinyClaw implements every box in this diagram. Let's go layer by layer.
+TinyClaw implements every box in this diagram.
 
 ## The Message Pipeline
 
-The pipeline is the central nervous system. Every message - whether from the CLI, a WebSocket client, or a WhatsApp user - enters through a single `dispatch()` function:
+Every message, whether from the CLI, a WebSocket client or a WhatsApp user, enters through a single `dispatch()` function:
 
 ```typescript
 export async function dispatch(params: {
@@ -70,11 +67,11 @@ export async function dispatch(params: {
 }
 ```
 
-This single entry point is a deliberate design choice. It means every message - regardless of origin - goes through the same deduplication, injection detection, directive parsing, and security checks. No channel gets special treatment, and no pathway bypasses security.
+The single entry point is deliberate. Every message goes through the same deduplication, injection detection, directive parsing and security checks, whatever its origin. No pathway bypasses security.
 
 ### Message Deduplication
 
-Messaging platforms retry delivery. WhatsApp, Telegram, and Slack all send duplicate webhooks if they don't get a fast response. Without dedup, the agent processes the same message twice and sends duplicate replies.
+Messaging platforms retry delivery. WhatsApp, Telegram and Slack all resend a webhook if they don't get a timely success response. Without dedup, the agent processes the same message twice and replies twice.
 
 ```typescript
 const recentMessages = new Map<string, number>();
@@ -93,11 +90,11 @@ function isDuplicate(channelId: string | undefined, messageId: string | undefine
 }
 ```
 
-The approach: track `channelId:messageId` pairs in a Map with a 60-second TTL. Expired entries are swept on each check. Simple, no external dependencies, and effective for the throughput levels a single-instance agent handles.
+It tracks `channelId:messageId` pairs in a Map with a 60-second TTL and sweeps expired entries on each check. There are no external dependencies, and it is enough for the throughput a single-instance agent handles.
 
 ### Collect Mode
 
-Users on messaging apps send multiple short messages in quick succession. Without batching, each message triggers a separate agent turn:
+Users on messaging apps send several short messages in quick succession. Without batching, each one triggers a separate agent turn:
 
 > **User:** Hey can you help me  
 > **User:** I need to fix the auth module  
@@ -122,11 +119,11 @@ function collectBuffer(key: string, body: string, windowMs: number, callback: (c
 }
 ```
 
-Each new message resets the timer. When the window expires (default 3 seconds), all accumulated messages are joined with newlines and dispatched as one. The agent sees the full context in a single turn.
+Each new message resets the timer. When the window expires (default 3 seconds), the accumulated messages are joined with newlines and dispatched as one turn.
 
 ### Prompt Injection Detection
 
-When your agent is exposed to the internet via messaging channels, users will try to manipulate it. The pipeline runs a regex-based injection detector on every inbound message:
+An agent exposed to the internet through messaging channels will be probed. The pipeline runs a regex-based injection detector on every inbound message:
 
 ```typescript
 const INJECTION_PATTERNS = [
@@ -140,11 +137,11 @@ const INJECTION_PATTERNS = [
 ];
 ```
 
-When injection is detected, the message is wrapped in `<<<EXTERNAL_UNTRUSTED_CONTENT>>>` tags before reaching the model. This isn't foolproof - no injection detection is - but it raises the bar significantly by signaling to the model that the content should be treated with suspicion.
+When a pattern matches, the message is wrapped in `<<<EXTERNAL_UNTRUSTED_CONTENT>>>` tags before it reaches the model. Regexes only catch the obvious phrasings, and no injection detection is foolproof, but the wrapper tells the model to treat the content with suspicion. [Detecting Prompt Injection](/writing/detecting-prompt-injection/) covers stronger approaches.
 
 ## The Agent Runner: Retry and Recovery
 
-This is where I learned that calling an AI model is the easy part. The hard part is handling the dozen ways that call can fail. The agent runner wraps the model call in a retry loop that classifies errors and applies the right recovery strategy for each:
+Calling the model is the easy part. The hard part is the dozen ways the call can fail. The agent runner wraps the call in a retry loop that classifies each error and applies a matching recovery strategy:
 
 ```mermaid
 graph TD
@@ -193,13 +190,14 @@ while (retries <= MAX_RETRIES) {
     }
 
     if (reason === "format") throw error; // Don't retry malformed requests
+    retries++;
   }
 }
 ```
 
 ### Error Classification
 
-The key insight is that different errors require different responses. The classifier inspects both HTTP status codes and error message text:
+The classifier inspects both the HTTP status code and the error message text:
 
 ```typescript
 export function classifyFailoverReason(error: unknown): FailureReason {
@@ -215,11 +213,11 @@ export function classifyFailoverReason(error: unknown): FailureReason {
 }
 ```
 
-Format errors (malformed requests) never retry - they'll fail forever. Timeouts retry the same key with a short backoff. Rate limits back off longer and rotate keys. Auth/billing failures rotate to a completely different model. This prevents the agent from burning through credits or hammering a rate-limited endpoint.
+Format errors (malformed requests) never retry, because they would fail every time. Timeouts retry the same key after a short backoff. Rate limits back off longer and rotate keys. Auth and billing failures rotate to a different model. This keeps the agent from burning credits or hammering a rate-limited endpoint.
 
 ### Auth Resilience: Multi-Key Rotation with Persistent Cooldowns
 
-If you're running an agent at scale, you'll have multiple API keys. TinyClaw manages a key pool per provider with round-robin selection, health tracking, and cooldown persistence:
+TinyClaw manages a pool of API keys per provider with round-robin selection, health tracking and persistent cooldowns:
 
 ```typescript
 export function markKeyFailed(provider: string, key: string, reason: FailureReason): void {
@@ -239,15 +237,15 @@ function computeBackoff(errorCount: number, reason: FailureReason): number {
 }
 ```
 
-Cooldown state persists to disk. If the process restarts, it remembers which keys are in cooldown and doesn't re-try them immediately. Billing failures get much longer backoffs than rate limits because they indicate a structural problem (empty account) rather than a transient one.
+Cooldown state persists to disk, so a restarted process still knows which keys are cooling down. Billing failures get much longer backoffs than rate limits because they indicate a structural problem (an empty account), not a transient one.
 
 ## Session Management
 
-Sessions seem simple until your agent runs for weeks and you discover all the ways file I/O can go wrong. Sessions maintain conversation history across turns, stored as JSONL files on disk.
+Sessions hold conversation history across turns, stored as JSONL files on disk. They seem simple until the agent runs for weeks and file I/O starts going wrong.
 
 ### File Locking
 
-When you have a gateway server and a CLI both running, they can both try to write to the same session file. TinyClaw uses advisory file locking via `O_CREAT | O_EXCL` - the atomic file creation flag that fails if the file already exists:
+A gateway server and a CLI running at the same time can both try to write the same session file. TinyClaw uses an advisory lock file created with `O_CREAT | O_EXCL`, which atomically fails if the file already exists:
 
 ```typescript
 export async function acquireSessionLock(sessionFile: string, timeoutMs = 10000): Promise<void> {
@@ -277,11 +275,11 @@ export async function acquireSessionLock(sessionFile: string, timeoutMs = 10000)
 }
 ```
 
-The lock file stores the PID and timestamp. Stale lock detection handles both crashed processes (dead PID) and abandoned locks (>30 minutes old). Recursive locking is supported for the same process via a reference count map.
+The lock file stores the PID and a timestamp. Stale lock detection covers crashed processes (dead PID) and abandoned locks (older than 30 minutes). The same process can lock recursively through a reference count map.
 
 ### Crash Repair
 
-If the process dies mid-write to a JSONL session file, the file has a corrupted last line. On next load, the repair function drops unparseable lines and creates a backup:
+If the process dies mid-write, the JSONL file ends in a corrupted line. On the next load, the repair function backs the file up and drops unparseable lines:
 
 ```typescript
 export function repairSessionFileIfNeeded(sessionFile: string): void {
@@ -305,11 +303,11 @@ export function repairSessionFileIfNeeded(sessionFile: string): void {
 }
 ```
 
-The write-to-temp-then-rename pattern ensures the repair itself is atomic - if the process crashes during repair, the original file is untouched.
+Writing to a temp file and renaming makes the repair atomic. If the process crashes during repair, the original file is untouched.
 
 ## The Security Engine
 
-When your agent can execute shell commands and is exposed to the internet, security is non-negotiable. TinyClaw implements a 10-layer policy engine that evaluates every tool call:
+The agent can execute shell commands and is exposed to the internet, so every tool call goes through a 10-layer policy engine:
 
 ```typescript
 export function evaluatePolicy(config: TinyClawConfig, ctx: PolicyContext): PolicyDecision {
@@ -339,11 +337,11 @@ export function evaluatePolicy(config: TinyClawConfig, ctx: PolicyContext): Poli
 }
 ```
 
-Each layer is a short-circuit - the first match wins, and every deny check runs before any confirm check. Order matters: if the elevated-tool check ran first, a tool that is elevated globally but missing from an agent's allowlist would get a confirmation prompt instead of a denial. Evaluating denies first means hardcoded denies can never be overridden by config, and per-agent restrictions always win over global ones.
+Each layer short-circuits: the first match wins, and every deny check runs before any confirm check, which is why the layer numbers above are out of order. If the elevated-tool check ran first, a tool that is elevated globally but missing from an agent's allowlist would get a confirmation prompt instead of a denial. Evaluating denies first means config can never override a hardcoded deny, and per-agent restrictions always win over global ones.
 
 ### SSRF Protection
 
-The web fetch tool can access URLs - which means an attacker could try to access cloud metadata endpoints or internal services. The SSRF guard blocks private IPs, cloud metadata endpoints, and non-HTTP protocols. The important detail is that it checks the *resolved* address, not the hostname string:
+The web fetch tool takes arbitrary URLs, so an attacker can point it at cloud metadata endpoints or internal services. The SSRF guard blocks private IPs, cloud metadata endpoints and non-HTTP protocols. It checks the resolved address, not the hostname string:
 
 ```typescript
 import { lookup } from "node:dns/promises";
@@ -366,7 +364,7 @@ A string-only check is easy to bypass: register a domain that resolves to an int
 
 ### Exec Approval with Auto-Allowlist
 
-Shell command execution from channel sessions can require interactive approval. After 3 approvals of the exact same command, it's auto-allowed:
+Shell commands from channel sessions can require interactive approval. After 3 approvals of the exact same command, it is auto-allowed:
 
 ```typescript
 export function trackApproval(command: string): void {
@@ -383,11 +381,11 @@ export function trackApproval(command: string): void {
 }
 ```
 
-This balances safety with usability - the fourth identical `npm test` runs automatically, but a new command with the same first two words still asks, and destructive commands always ask. Keying on a prefix would turn three harmless approvals into a blanket pass for anything that starts the same way.
+The fourth identical `npm test` runs automatically, a new command with the same first two words still asks, and destructive commands always ask. Keying on a prefix would turn three harmless approvals into a blanket pass for anything that starts the same way.
 
 ## The Gateway: HTTP + WebSocket Server
 
-The gateway is a Node.js HTTP server that hosts multiple protocols simultaneously:
+The gateway is a Node.js HTTP server that hosts several protocols at once:
 
 - **WebSocket** with JSON-RPC 2.0 framing (23 RPC methods)
 - **OpenAI-compatible REST API** (`/v1/chat/completions`, `/v1/models`)
@@ -418,11 +416,11 @@ export async function startGateway(config: TinyClawConfig): Promise<GatewayConte
 }
 ```
 
-The WebSocket layer uses JSON-RPC 2.0 as the framing protocol - each message has a `method`, `params`, and `id`. Responses include `result` or `error`. This maps cleanly to the 23 supported operations: `chat.send`, `chat.stream`, `sessions.list`, `memory.search`, `cron.add`, `exec.approve`, etc.
+The WebSocket layer frames messages as JSON-RPC 2.0: each request has a `method`, `params` and `id`, and each response carries the same `id` with a `result` or an `error`. The 23 operations include `chat.send`, `chat.stream`, `sessions.list`, `memory.search`, `cron.add` and `exec.approve`.
 
 ### Broadcast Events
 
-The gateway broadcasts 17 event types to all connected WebSocket clients. This enables real-time UIs - a WebChat client sees tool executions as they happen, session compactions, channel connects/disconnects, and config reloads:
+The gateway broadcasts 17 event types to all connected WebSocket clients, so a WebChat client sees tool executions, session compactions, channel connects and disconnects, and config reloads as they happen:
 
 ```typescript
 type BroadcastEvent =
@@ -437,7 +435,7 @@ type BroadcastEvent =
 
 ### Config Hot-Reload
 
-The gateway watches its config file and applies changes without restart:
+The gateway watches its config file and applies changes without a restart:
 
 ```typescript
 const watcher = startConfigWatcher(configPath, async () => {
@@ -455,7 +453,7 @@ Changes to channels, hooks, and cron are applied immediately. Changes to `gatewa
 
 ## Channel Adapters
 
-TinyClaw supports WhatsApp, Telegram, Discord, and Slack as first-class channels. Each is implemented as a channel adapter with a common interface:
+WhatsApp, Telegram, Discord and Slack are each implemented as a channel adapter behind a common interface:
 
 ```typescript
 export interface ChannelAdapter {
@@ -466,11 +464,11 @@ export interface ChannelAdapter {
 }
 ```
 
-The pipeline doesn't know or care which channel it's talking to. It calls `adapter.sendText()`, and the adapter translates to the platform-specific API - WhatsApp Cloud API, grammY for Telegram, discord.js for Discord, Bolt for Slack.
+The pipeline does not know which channel it is talking to. It calls `adapter.sendText()`, and the adapter translates to the platform API: the WhatsApp Cloud API, grammY for Telegram, discord.js for Discord, Bolt for Slack.
 
 ### Block Streaming with Channel-Aware Limits
 
-Each messaging platform has different message length limits. The coalescer chunks responses with awareness of these limits:
+Each platform has its own message length limit, and the coalescer chunks responses to fit:
 
 | Platform | Max chars |
 |----------|-----------|
@@ -478,13 +476,13 @@ Each messaging platform has different message length limits. The coalescer chunk
 | Discord | 2,000 |
 | Telegram | 4,096 |
 
-The chunker splits at paragraph boundaries first, then sentences, then newlines, and hard-splits as a last resort. Code blocks are tracked - a chunk never splits in the middle of a fenced code block.
+The chunker splits at paragraph boundaries first, then sentences, then newlines, and hard-splits as a last resort. It tracks fenced code blocks and never splits inside one.
 
 ### DM Pairing
 
 When pairing is enabled, unknown senders on any channel receive a pairing code instead of an AI response:
 
-```
+```text
 Access requires pairing.
 
 Your pairing code: ABCD1234
@@ -495,11 +493,11 @@ tinyclaw pair approve ABCD1234
 Code expires in 1 hour.
 ```
 
-The admin approves via the CLI, and the sender is added to the allowlist. This prevents strangers from using your agent's API credits.
+The admin approves from the CLI and the sender is added to the allowlist. This stops strangers from spending the agent's API credits.
 
 ## Memory: Hybrid Search
 
-TinyClaw's memory system uses SQLite with FTS5 (full-text search) and optional vector search (sqlite-vec + OpenAI embeddings). Queries run both searches and merge results with weighted scoring:
+Memory uses SQLite with FTS5 full-text search and optional vector search (sqlite-vec with OpenAI embeddings). Queries run both searches and merge the results with weighted scoring:
 
 ```typescript
 // Hybrid scoring: 0.7 cosine similarity + 0.3 BM25
@@ -508,9 +506,9 @@ const COSINE_WEIGHT = 0.7;
 const BM25_WEIGHT = 0.3;
 ```
 
-The normalization matters: raw BM25 scores are unbounded while cosine similarity sits between -1 and 1, so without it the weights do not mean what they say. BM25 (the algorithm behind FTS5) excels at exact keyword matches. Cosine similarity on embeddings captures semantic relationships. The hybrid approach handles both "find the message where I mentioned the database password" (keyword) and "what did we discuss about authentication" (semantic).
+The normalization matters: raw BM25 scores are unbounded while cosine similarity sits between -1 and 1, so without it the weights do not mean what they say. BM25 (the ranking function FTS5 provides) is good at exact keyword matches. Cosine similarity on embeddings captures semantic relationships. Together they handle both "find the message where I mentioned the database password" (keyword) and "what did we discuss about authentication" (semantic). [Agent Memory Architectures](/writing/agent-memory-architectures/) covers the wider design space.
 
-The memory schema uses WAL mode for concurrent reads during writes, and maintains FTS5 indexes via triggers so they're always in sync:
+The database runs in WAL mode so reads can proceed during writes, and triggers keep the FTS5 index in sync:
 
 ```sql
 CREATE TABLE memories (
@@ -525,7 +523,7 @@ CREATE VIRTUAL TABLE memories_fts USING fts5(content, content=memories, content_
 
 ## The Config System
 
-Every behavior in TinyClaw is config-driven. The config schema is defined with Zod - which provides both runtime validation and TypeScript type inference from a single source:
+Almost every behavior is config-driven. The config schema is defined with Zod, which gives runtime validation and TypeScript type inference from one definition:
 
 ```typescript
 export const TinyClawConfigSchema = z.object({
@@ -542,9 +540,9 @@ export const TinyClawConfigSchema = z.object({
 export type TinyClawConfig = z.infer<typeof TinyClawConfigSchema>;
 ```
 
-All config types throughout the codebase are inferred from the Zod schema. This means there's a single source of truth - if you add a field to the schema, TypeScript enforces its use everywhere. If a user provides invalid config, Zod produces a structured error with the exact path and expected type.
+All config types in the codebase are inferred from the Zod schema, so a new field is typed everywhere as soon as it is added. Invalid config produces a structured error with the exact path and expected type.
 
-Config lives at `~/.config/tinyclaw/config.json5` (JSON5 allows comments and trailing commas). Environment variables override file config for deployment flexibility:
+Config lives at `~/.config/tinyclaw/config.json5` (JSON5 allows comments and trailing commas). Environment variables override the file:
 
 ```bash
 TINYCLAW_MODEL=openai/gpt-4o
@@ -565,7 +563,7 @@ const LOCAL_PROVIDERS: Record<string, { baseUrl: string }> = {
 };
 ```
 
-Set `"provider": "ollama"` in config and it just works - no base URL configuration needed. Model aliases let users type `sonnet` instead of `anthropic/claude-sonnet-5-5`. Fallback chains define what happens when the primary model fails:
+Set `"provider": "ollama"` and no base URL is needed. Model aliases let users type `sonnet` instead of `anthropic/claude-sonnet-5-5`. Fallback chains define what happens when the primary model fails:
 
 ```json
 {
@@ -577,7 +575,7 @@ Set `"provider": "ollama"` in config and it just works - no base URL configurati
 }
 ```
 
-If Claude fails with an auth error, TinyClaw automatically creates a new session with GPT-4o. If that fails too, it falls back to a local Ollama model.
+If Claude fails with an auth error, TinyClaw creates a new session with GPT-4o. If that fails too, it falls back to a local Ollama model.
 
 ## Plugins and Skills
 
@@ -595,11 +593,11 @@ export default function init(api: TinyClawPluginApi) {
 }
 ```
 
-Plugins are discovered from 4 origins: bundled, config-specified, user directory (`~/.config/tinyclaw/plugins/`), and workspace-local (`.tinyclaw/plugins/`). Each plugin can add tools, hooks, channels, HTTP routes, and background services.
+Plugins are discovered from 4 origins: bundled, config-specified, the user directory (`~/.config/tinyclaw/plugins/`) and the workspace (`.tinyclaw/plugins/`). A plugin can add tools, hooks, channels, HTTP routes and background services.
 
 ### Skills
 
-Skills are Markdown files that become slash commands. Place a `.md` file in the skills directory, and it becomes `/skillname`:
+Skills are Markdown files that become slash commands. A `.md` file in the skills directory becomes `/skillname`:
 
 ```markdown
 ---
@@ -613,11 +611,11 @@ Review the pull request and provide:
 3. Potential issues
 ```
 
-When a user types `/summarize-pr #123`, the skill content is injected as context for the agent. The agent sees the instructions and the user's arguments, then executes accordingly using its available tools.
+When a user types `/summarize-pr #123`, the skill content is injected as context. The agent sees the instructions and the user's arguments and carries them out with its tools.
 
 ## Hook System: Transform and Abort
 
-The hook system runs at 14 pipeline events (boot, shutdown, pre_run, post_run, message_inbound, message_outbound, etc.). Hooks can do three things: observe, transform data, or abort the pipeline:
+Hooks run at 14 pipeline events (boot, shutdown, pre_run, post_run, message_inbound, message_outbound and others). A hook can observe, transform data, or abort the pipeline:
 
 ```typescript
 export async function runHooks(event: string, data: Record<string, unknown>): Promise<HookResult | void> {
@@ -633,62 +631,52 @@ export async function runHooks(event: string, data: Record<string, unknown>): Pr
 }
 ```
 
-Hooks execute sequentially by priority. Each hook sees transforms from previous hooks. A 5-second timeout prevents hung hooks from blocking the pipeline.
+Hooks run sequentially by priority, and each sees the transforms of the ones before it. A 5-second timeout stops a hung hook from blocking the pipeline.
 
 ## System Prompt Assembly
 
-The system prompt is assembled from 18 sections based on what's enabled in config:
+The system prompt is assembled from 18 sections, depending on what is enabled in config:
 
-1. **Identity** - agent name, emoji, agent ID
-2. **Available tools** - dynamically generated from registered tools
-3. **Tool usage guidelines** - read-before-write, prefer edits over creates
-4. **Safety constraints** - no self-preservation, no power-seeking
-5. **Workspace** - working directory path
-6. **Runtime** - OS, arch, Node version, model, thinking level
-7. **Security policy** - tool policy mode, exec approval, SSRF status
-8. **Memory instructions** - if memory is enabled
-9. **Browser instructions** - if browser is enabled
-10. **Cron instructions** - if cron is enabled
-11. **TTS instructions** - if TTS is enabled
-12. **Channel context** - connected messaging channels
-13. **Multi-agent info** - if multiple agents configured
-14. **Skills summary** - available slash commands
-15. **Directives** - `++think`, `++model`, `++exec`
-16. **Commands** - `/new`, `/compact`, `/model`
-17. **Group chat context** - if responding in a group
-18. **Bootstrap content** - SOUL.md, AGENTS.md, or other project files
+1. **Identity**: agent name, emoji, agent ID
+2. **Available tools**: dynamically generated from registered tools
+3. **Tool usage guidelines**: read-before-write, prefer edits over creates
+4. **Safety constraints**: no self-preservation, no power-seeking
+5. **Workspace**: working directory path
+6. **Runtime**: OS, arch, Node version, model, thinking level
+7. **Security policy**: tool policy mode, exec approval, SSRF status
+8. **Memory instructions**: if memory is enabled
+9. **Browser instructions**: if browser is enabled
+10. **Cron instructions**: if cron is enabled
+11. **TTS instructions**: if TTS is enabled
+12. **Channel context**: connected messaging channels
+13. **Multi-agent info**: if multiple agents configured
+14. **Skills summary**: available slash commands
+15. **Directives**: `++think`, `++model`, `++exec`
+16. **Commands**: `/new`, `/compact`, `/model`
+17. **Group chat context**: if responding in a group
+18. **Bootstrap content**: SOUL.md, AGENTS.md, or other project files
 
-Bootstrap files are loaded from the workspace root in priority order: `SOUL.md` → `IDENTITY.md` → `USER.md` → `TOOLS.md` → `TINYCLAW.md` → `CLAUDE.md` → `AGENTS.md` → `BOOTSTRAP.md`. SOUL.md gets special treatment - it's prepended with "Embody the persona and tone described below" to establish personality.
+Bootstrap files are loaded from the workspace root in priority order: `SOUL.md` → `IDENTITY.md` → `USER.md` → `TOOLS.md` → `TINYCLAW.md` → `CLAUDE.md` → `AGENTS.md` → `BOOTSTRAP.md`. `SOUL.md` is prepended with "Embody the persona and tone described below" to establish personality.
 
 ## Design Patterns
 
-A few patterns that emerged across the codebase:
+**Monolithic files.** Each subsystem lives in one file: types, implementation and exports together. The pipeline is one file, the security engine is one file, the hook system is one file. A subsystem can be read top to bottom, at the cost of larger files.
 
-**Monolithic files.** Each subsystem is self-contained in one file - types, implementation, and exports together. The pipeline is one file. The security engine is one file. The hook system is one file. This makes it easy to understand a subsystem by reading one file top-to-bottom, at the cost of larger files.
+**Lazy imports.** Heavy dependencies (gateway, channels, TUI, plugins) use `await import()` so the CLI stays fast. Running `tinyclaw "Hello"` does not load discord.js or grammY.
 
-**Lazy imports.** Heavy dependencies (gateway, channels, TUI, plugins) use `await import()` so the CLI stays fast. If you just run `tinyclaw "Hello"`, it doesn't load discord.js or grammY.
+**Config-driven behavior.** Almost everything is a config toggle. Injection detection is on by default. Docker sandboxing and multi-agent routing are enabled in config. Adding a feature is often a new schema field and a check in the pipeline.
 
-**Config-driven behavior.** Almost everything is a config toggle. Want injection detection? It's on by default. Want Docker sandboxing? Enable it in config. Want multi-agent routing? Define bindings. The Zod schema is the single source of truth for what's configurable.
+**One state directory.** Sessions, memory, auth state, exec allowlists and plugin data all live under `~/.config/tinyclaw/`, through helpers in `config/paths.ts`.
 
-**XDG paths.** All persistent state lives under `~/.config/tinyclaw/` via helpers in `config/paths.ts`. Sessions, memory, auth state, exec allowlists, and plugin data all follow XDG conventions.
+Of these, the single pipeline matters most. One dispatch function that every message passes through is what makes dedup, security and processing consistent across sources. [Anatomy of an Agent Loop](/writing/anatomy-of-an-agent-loop/) strips the same system down to the core loop.
 
-## Key Takeaways
+## Running It
 
-**The pipeline pattern is central.** A single dispatch function that every message passes through - regardless of source - ensures consistent security, dedup, and processing. If you build nothing else, build a unified pipeline.
-
-**Error classification determines recovery strategy.** Not all errors are equal. Rate limits need backoff. Auth failures need key rotation. Context overflow needs compaction. Timeouts need a simple retry. Classifying errors precisely enables targeted recovery instead of blanket retries.
-
-**Sessions need durability.** File locking, crash repair, and atomic writes aren't glamorous, but they prevent data corruption when your agent runs for weeks at a time with multiple access points.
-
-**Security is layers, not a single check.** A 10-layer policy engine, SSRF guards, injection detection, pairing gates, and exec approval all work together. No single layer is sufficient. Defense in depth matters especially when your agent can execute shell commands.
-
-**Config-driven architecture scales.** Zod schemas give you type safety, runtime validation, and self-documenting config in one package. When nearly everything is configurable, adding new features is often just adding a schema field and checking it in the pipeline.
-
-If you want to explore the code, [TinyClaw is on GitHub](https://github.com/mrcloudchase/tinyclaw). Each subsystem is a single file you can read independently.
+[TinyClaw is on GitHub](https://github.com/chasedovey/tinyclaw). Each subsystem is a single file that can be read independently.
 
 ```bash
-$ git clone https://github.com/mrcloudchase/tinyclaw.git
-$ cd tinyclaw && npm install
-$ export ANTHROPIC_API_KEY=sk-ant-...
-$ npx tinyclaw "What is 2+2?"
+git clone https://github.com/chasedovey/tinyclaw.git
+cd tinyclaw && npm install
+export ANTHROPIC_API_KEY=sk-ant-...
+npx tinyclaw "What is 2+2?"
 ```
