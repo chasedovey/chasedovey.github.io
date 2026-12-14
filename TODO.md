@@ -9,7 +9,6 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] HarnessGateway's start year (2026) is a guess.
 - [ ] CBTS line says "Built and led professional services"; confirm that wording is accurate.
 - [ ] Update the résumé PDF, LinkedIn and cdovey.dev to match the titles and lines now on the site.
-- [ ] Certifications are from the old résumé; add verification links if you have them.
 - [ ] Built list: HarnessGateway, TinyClaw and nanollama plus the five projects featured on cdovey.dev. Add or remove.
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.

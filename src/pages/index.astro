@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Rows from '../components/Rows.astro';
 import SubscribeButton from '../components/SubscribeButton.astro';
-import { site, links, experience, certifications, volunteer, written, spoken, built } from '../site';
+import { site, links, experience, written, spoken, built } from '../site';
 ---
 <Base>
   <section id="about" class="about">
@@ -28,18 +28,6 @@ import { site, links, experience, certifications, volunteer, written, spoken, bu
     </div>
 
     <div class="sub"><h3>Experience</h3><Rows items={experience} /></div>
-
-    <div class="sub">
-      <h3>Certifications</h3>
-      {certifications.map((group) => (
-        <div class="certs">
-          <span class="issuer">{group.issuer}</span>
-          <ul class="chips small">{group.items.map((c) => <li><span>{c}</span></li>)}</ul>
-        </div>
-      ))}
-    </div>
-
-    <div class="sub"><h3>Volunteer</h3><Rows items={volunteer} /></div>
   </section>
 
   <section id="works">
@@ -84,11 +72,7 @@ import { site, links, experience, certifications, volunteer, written, spoken, bu
   ul.chips li > * { display: inline-block; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s, background 0.15s; }
   ul.chips a:hover { border-color: var(--faint); background: var(--hover); }
   ul.chips .pending { color: var(--faint); border-style: dashed; border-color: var(--faint); background: none; cursor: help; }
-  ul.chips.small { margin: 0; gap: 0.35rem; }
-  ul.chips.small li > * { padding: 0.2rem 0.65rem; color: var(--muted); }
 
-  .certs { display: grid; grid-template-columns: var(--col) 1fr; gap: 0 1rem; align-items: baseline; padding: 0.4rem 0; }
-  .issuer { font-family: var(--mono); font-size: 0.75rem; color: var(--faint); }
 
   .sub.first { margin-top: 0; }
 
@@ -104,7 +88,6 @@ import { site, links, experience, certifications, volunteer, written, spoken, bu
 
   @media (max-width: 34rem) {
     ul.cards { grid-template-columns: 1fr; }
-    .certs { grid-template-columns: 1fr; gap: 0.35rem; }
   }
   @media (prefers-reduced-motion: reduce) { ul.cards a:hover { transform: none; } }
 </style>

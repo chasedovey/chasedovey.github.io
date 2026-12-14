@@ -50,16 +50,6 @@ export const experience = [
   { meta: '2018–19', name: 'Jr. Systems Administrator', text: 'Endurance International Group', detail: 'Kept hosting infrastructure running around the clock.' },
 ];
 
-export const certifications = [
-  { issuer: 'Microsoft', items: ['Azure Solutions Architect Expert', 'Azure Administrator', 'Azure Security Engineer', 'Azure Network Engineer', 'Azure AI Fundamentals', 'Azure Fundamentals', 'Certified Trainer'] },
-  { issuer: 'AWS', items: ['Solutions Architect Associate', 'Cloud Practitioner'] },
-  { issuer: 'CompTIA', items: ['CySA+', 'Security+', 'Security Analytics Professional'] },
-];
-
-export const volunteer = [
-  { meta: '2025–', name: 'Robotics Mentor', text: 'The Awty International School', detail: 'Mentor students in programming and electrical engineering for the FIRST Robotics Competition.' },
-];
-
 // WORKS: everything written, spoken and built.
 // `meta` is the type tag shown in the left column.
 
