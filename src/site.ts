@@ -6,10 +6,9 @@ export const site = {
   name: 'Chase Dovey',
   url: 'https://chasedovey.com',
   email: 'mail@chasedovey.com',
-  description: 'Chase Dovey: engineer and teacher, researching how AI agents are built and secured. Experience, writing and works.',
+  description: 'Chase Dovey: builder, researcher and educator. Experience, writing and works.',
 
-  // DRAFT headline: one line under the name.
-  headline: 'Engineer and teacher, researching how AI agents are built and secured.',
+  headline: 'Builder | Researcher | Educator',
 
   headshot: '/chase-dovey.jpg',
 
