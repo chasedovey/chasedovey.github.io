@@ -40,7 +40,7 @@ Articles are published on this site first. Every other type is hosted on the pla
 3. Push. The article is live about a minute later, and it appears in Works, on the Writing page and in the feed at `/rss.xml`.
 4. Send it out: paste it into Substack with a first line linking to the original, then post the link on X and LinkedIn.
 
-Add `draft: true` to keep an article off the site. Code blocks are highlighted, and a code block marked `mermaid` is drawn as a diagram.
+Add `draft: true` to keep an article off the site. To preview drafts on your own machine, build with `SHOW_DRAFTS=1 npm run build`. Code blocks are highlighted, and a code block marked `mermaid` is drawn as a diagram.
 
 Articles on sites that own the text, such as the Pluralsight blog, stay there and are linked from the `works` list.
 

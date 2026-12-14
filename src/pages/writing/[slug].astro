@@ -2,10 +2,11 @@
 import Base from '../../layouts/Base.astro';
 import SubscribeButton from '../../components/SubscribeButton.astro';
 import { getCollection, render } from 'astro:content';
+import { isPublished } from '../../drafts';
 import { site } from '../../site';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('writing', ({ data }) => !data.draft);
+  const posts = await getCollection('writing', isPublished);
   return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
 }
 const { post } = Astro.props;

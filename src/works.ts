@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getCollection } from 'astro:content';
+import { isPublished } from './drafts';
 import { sources, works as manual, featured, hidden } from './site';
 
 export type WorkType = 'Paper' | 'Book' | 'Article' | 'Audio' | 'Video' | 'Repo';
@@ -103,7 +104,7 @@ async function load(): Promise<Work[]> {
   fs.writeFileSync(CACHE, JSON.stringify(Object.fromEntries(Object.entries(cache).sort()), null, 2) + '\n');
 
   // Articles hosted on this site.
-  const articles: Work[] = (await getCollection('writing', ({ data }) => !data.draft)).map((p) => ({
+  const articles: Work[] = (await getCollection('writing', isPublished)).map((p) => ({
     type: 'Article', title: p.data.title, href: `/writing/${p.id}/`, date: p.data.date.toISOString().slice(0, 10),
   }));
 

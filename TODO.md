@@ -13,6 +13,17 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
+## Draft essay: "Every Agent Is Five Functions"
+
+In `src/content/writing/every-agent-is-five-functions.md`, marked `draft: true`, so it is not on the site. Preview drafts locally with `SHOW_DRAFTS=1 npm run build`.
+
+- [ ] Replace the five career examples with your real details: tickets and alerts (input handling), gathering facts before acting on a ticket (context assembly), scripted rules and autoscaling (decision making), shell commands and applying declared infrastructure (output handling), scheduled jobs and the orchestrator's reconciliation loop (control flow).
+- [ ] Confirm the line between decision making and control flow reads the way you mean it.
+- [ ] Confirm the plant example and the note that "decision making" claims nothing about awareness.
+- [ ] Confirm the account of earlier work: cybernetics, the textbook agent types, sense-plan-act, observe-orient-decide-act, and CoALA.
+- [ ] Decide whether to link the nineteen-harness deconstruction, which uses "model interface" where the essay says "decision making".
+- [ ] After approval: remove `draft: true`, set the date, and bring the existing "Harness Engineering" article and the notebook in line with the five names.
+
 ## Article review: for Chase to confirm
 
 All 24 articles were edited for accuracy, brevity and fit. These are the changes that go beyond a correction and need your say.

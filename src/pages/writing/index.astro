@@ -1,9 +1,10 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { getCollection } from 'astro:content';
+import { isPublished } from '../../drafts';
 import { when } from '../../works';
 
-const posts = (await getCollection('writing', ({ data }) => !data.draft)).sort((a, b) => b.data.date - a.data.date);
+const posts = (await getCollection('writing', isPublished)).sort((a, b) => b.data.date - a.data.date);
 const years = [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))];
 ---
 <Base title="Writing" description="Every article by Chase Dovey.">
