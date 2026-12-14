@@ -1,15 +1,15 @@
 ---
 title: "Functional Primitives of Agency"
-description: "A proposal: all agency, from thermostats and plants to animals and AI, deconstructs into the same five functions. Agents differ only in mechanism."
+description: "A proposal that all agency reduces to five irreducible functions, with the argument for why. Building an agent harness is building the same architecture."
 date: 2026-12-14
 draft: true
 ---
 
-I propose that all agency deconstructs into five functions: input handling, context assembly, decision making, output handling, and control flow.
+I propose that agency has five functional primitives: input handling, context assembly, decision making, output handling, and control flow.
 
-A thermostat performs them. So does a plant turning toward a window, an animal crossing open ground, a single neuron, and an AI agent fixing a failing test. What differs between them is the mechanism behind each function, and nothing else.
+The claim has two parts. Every agent performs all five, whether it is a thermostat, a plant, an animal, a neuron, or an AI agent. And the five are irreducible: none can be removed, none can be built from the others, and nothing further is needed. Agents differ only in the mechanism behind each function.
 
-I call these the functional primitives of agency, and I am proposing them as the architecture for describing any agent. Building an agent harness, which is my work, is building this same architecture around a model.
+This essay makes the argument for that claim. It is a proposal to the people who build and study agents, and to those of us who build agent harnesses in particular, about how the work should be framed.
 
 ## Function and mechanism
 
@@ -17,13 +17,17 @@ A function is what a part is for. A mechanism is how that part is built.
 
 A heart's function is to move blood. Its mechanism is muscle and valves. A mechanical pump has the same function and a different mechanism, which is why one can stand in for the other during surgery.
 
-Most descriptions of agents describe mechanisms. They list the parts of one system: sensors and relays, or neurons and muscles, or prompts and tools. Those descriptions do not carry over from one kind of agent to another. The functions do.
+Most descriptions of agents describe mechanisms. They list the parts of one system: sensors and relays, or neurons and muscles, or prompts and tools. Those descriptions do not carry over from one kind of agent to another, and in AI they go out of date within months. A description by function carries over and lasts.
+
+A primitive, as I use the word, is a function that cannot be broken into simpler functions of the same kind and cannot be left out.
 
 ## What an agent is
 
 An agent is a system in an environment that senses and acts in pursuit of a goal, and keeps doing so.
 
 The goal can be simple, and it can be set from outside. A thermostat's goal is a temperature that someone else chose. The definition asks only that the system's actions depend on what it senses, and that they tend toward some states and away from others.
+
+Everything below follows from that sentence. If you reject the definition, you can reject the rest.
 
 ## The five primitives
 
@@ -35,19 +39,67 @@ The goal can be simple, and it can be set from outside. A thermostat's goal is a
 | **Output handling** | Carry the decision into the environment |
 | **Control flow** | Determine what happens next |
 
-**Input handling** captures what comes in. That includes the results of the agent's own actions, which return to it as input. It is how an agent learns what it did.
+**Input handling** captures what comes in. That includes the results of the agent's own actions, which return to it as input.
 
-**Context assembly** gathers what the decision will be made from: the new input, the goal, the current state, and whatever history is relevant. Input is what just arrived. Context is everything the decision rests on. Memory belongs to this function: it is a store that assembly draws from.
+**Context assembly** gathers what the decision will be made from: the new input, the goal, the current state, and whatever history is relevant.
 
 **Decision making** selects one response over the others, given the assembled context. The word claims nothing about awareness. A comparator makes a decision in this sense, and so does a brain. Neuroscience and robotics call this function action selection.
 
-**Output handling** carries the decision into the environment. A decision changes nothing until something acts on it.
+**Output handling** carries the decision into the environment.
 
 **Control flow** determines what happens after an output: whether the cycle runs again, and with what.
 
-Decision making and control flow are easy to confuse, because "go again or stop" sounds like a decision. The line is this: decision making selects the output, and control flow acts on what that output is.
+## The argument
 
-## Deconstructing agents
+To call these irreducible I have to show three things: that each is necessary, that each is distinct from the others, and that together they are enough.
+
+### Each is necessary
+
+Remove one function at a time from an agent and see what is left.
+
+| Remove | What remains | Example |
+|---|---|---|
+| Input handling | A machine that acts without regard to its surroundings | A music box |
+| Context assembly | A signal passed straight through, with nothing to weigh it against | A doorbell |
+| Decision making | A system with only one possible response | A pipe |
+| Output handling | An observer that changes nothing | A thermometer |
+| Control flow | A single evaluation that never continues | A calculation |
+
+None of these is an agent. The clearest pair is the thermometer and the thermostat. Both sense temperature. Only one acts on it, and only that one is an agent.
+
+Each removal breaks a different clause of the definition. Without input handling the system does not sense. Without output handling it does not act. Without decision making its action cannot depend on what it sensed. Without context assembly there is no goal or state for the decision to be made against. Without control flow it does not keep doing so, and a goal is not pursued in a single step.
+
+### Each is distinct
+
+A primitive that could be expressed as a combination of the others would not be a primitive. So for each neighbouring pair, there must be a case where one is present and the other fails or changes independently.
+
+**Input handling and context assembly.** Input is what just arrived. Context includes things that did not just arrive: the goal, the current state, what is remembered. An agent can receive a fact and still decide without it, because it was never brought to the decision. Anyone who has watched an AI agent ignore a file it read ten steps earlier has seen these two come apart.
+
+**Context assembly and decision making.** The same context can be handed to different decision makers, and the same decision maker gives different answers on different context. That independence is why a model can be swapped while everything around it stays, and why the same model can perform well in one harness and badly in another.
+
+**Decision making and output handling.** A decision can be made and not carried out. An AI agent asks to run a command and is refused. An animal selects a movement and an injured limb does not perform it. Selecting and doing are separate.
+
+**Decision making and control flow.** This is the pair most easily confused, because "go again or stop" sounds like a decision. Decision making selects the output. Control flow acts on what that output is. A step limit that halts a runaway agent shows the difference: the decision maker chose to continue, and control flow stopped it anyway.
+
+There is a second kind of evidence for distinctness. In every agent I have examined, the mechanism for one function can be replaced without touching the others: a new sensor, a different model, a stricter executor, a different loop. Parts that can be replaced independently are separate parts.
+
+### Together they are enough
+
+With all five present, a system senses, brings what it sensed together with its goal and state, selects a response, acts, and continues. That is the definition, satisfied. Nothing in the definition is left unprovided.
+
+The usual candidates for a sixth primitive each turn out to be an implementation of one of the five:
+
+- **Memory** is a store that context assembly draws from.
+- **The goal** is part of what context assembly supplies, as a setpoint or an instruction, or it is built into the decision mechanism.
+- **Planning** is one way of making decisions.
+- **Tools** are one way of handling output.
+- **Learning** is a change to a mechanism over time. An agent can have it or lack it. A thermostat does not learn and is still an agent.
+
+Systems made of several agents need nothing new either. One agent's output is another's input, and the five repeat at each level.
+
+## The evidence: five agents
+
+If the argument holds, any agent should come apart into these five and nothing else. Here are five, chosen to be as unlike each other as possible.
 
 ### A thermostat
 
@@ -113,22 +165,19 @@ When the model's output contains a tool call, the model made the decision, and c
 
 An AI agent has two parts: a model and a harness. The model is the mind. The harness is the body around it.
 
-In the terms of this proposal, the model performs decision making. The harness performs the other four functions, and reaches the model to get each decision:
+In the terms of this proposal, the model performs decision making. The harness performs the other four functions and reaches the model to get each decision. It handles input. It assembles the context the model is shown. It handles the model's output, including running the tools it asks for. And it controls the flow from one cycle to the next.
 
-- it handles input,
-- it assembles the context the model is shown,
-- it handles the model's output, including running the tools it asks for,
-- and it controls the flow from one cycle to the next.
+So harness engineering is building four of the five primitives around a decision maker. It is the same architecture as every other agent in this essay, with a language model in the decision making position.
 
-Harness engineering is building those four functions around a decision maker. It is the same architecture as every other agent in this essay, with a language model in the decision making position.
+I built these four functions for years in operations and cloud infrastructure, around rules and scripts, before I built them around a model. The mechanism in the middle changed. The architecture did not. That is what convinced me the architecture is the real subject.
 
-This is why I think the proposal is useful and not only tidy. I built these four functions for years in operations and cloud infrastructure, around rules and scripts, before I built them around a model. The mechanism in the middle changed. The architecture did not.
+## What I am proposing we do
 
-It gives harness engineering three things:
-
-- **A way to build.** An agent can be built one function at a time, and each step leaves something that runs.
-- **A way to compare.** Two agents with the same model can perform very differently, so a result belongs to the model and harness together. To learn why, hold four functions fixed and vary one.
-- **A way to debug.** A failure sits in a function. The agent never received the fact. It received it and the model was not shown it. The model was shown it and chose badly. The choice was right and the action failed. Or it stopped too early, or never stopped.
+- **Describe agents by these five.** When a harness or an agent is presented, say how it implements each function. Comparisons between systems then line up part against part.
+- **Report results for the pair.** Two agents with the same model can perform very differently. A result belongs to the model and the harness together, and it means little unless the harness is stated in its parts.
+- **Vary one function at a time.** To learn why one agent beats another, hold four functions fixed and change one. Without shared names for the parts, that experiment cannot be described.
+- **Locate failures.** A failure sits in a function. The agent never received the fact. It received it and the model was not shown it. The model was shown it and chose badly. The choice was right and the action failed. Or it stopped too early, or never stopped.
+- **Build one function at a time.** Each step leaves something that runs.
 
 ## Earlier work
 
@@ -138,10 +187,14 @@ Cybernetics described the loop of sensing, comparing, and acting in the 1940s. T
 
 For AI agents specifically, [CoALA](https://arxiv.org/abs/2309.02427) proposes a cognitive architecture for language agents, borrowing its parts from cognitive science: kinds of memory, a space of actions, and a decision procedure. That is an architecture for one family of agents.
 
-What I am proposing is different in kind. It is a fixed set of five functions that every agent has, on any substrate, with the mechanism left open. The function is the purpose of the primitive. The mechanism is its implementation.
+What I am proposing is different in kind. It is a fixed set of five functions that every agent has, on any substrate, with the claim that the set is irreducible and the mechanism left open. The function is the purpose of the primitive. The mechanism is its implementation.
 
-## Testing the proposal
+## What would show this wrong
 
-The proposal can be shown wrong in two ways: find a part of some agent that has no home in the five, or find a system that is plainly an agent and lacks one of them.
+The proposal fails if any of the three parts of the argument fails:
 
-I have not found either. I am publishing this so that others can look.
+- **Necessity:** a system that is plainly an agent and lacks one of the five.
+- **Distinctness:** two of the five that can never be separated, in any agent, so that they are really one function.
+- **Sufficiency:** a part of some agent that is required for its agency and has no home in the five.
+
+I have looked for each and not found it. I am publishing the proposal so that others can look harder.
