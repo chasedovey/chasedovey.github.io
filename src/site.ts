@@ -88,12 +88,12 @@ export const sources = {
 // Links to feature at the top of Works, in this order. Works for anything, from any source.
 // DRAFT picks: replace with your own.
 export const featured: string[] = [
+  '/writing/functional-primitives-of-agency/',
   'https://github.com/averagejoeslab/building-agents',
   'https://github.com/HarnessGateway/harnessgateway',
   'https://caige.org',
   '/writing/harness-engineering-building-the-body-of-an-ai-agent/',
   '/writing/anatomy-of-an-agent-loop/',
-  'https://www.pluralsight.com/authors/chase-dovey',
 ];
 
 // Links to leave off the page, for anything a feed brings in that should not show.

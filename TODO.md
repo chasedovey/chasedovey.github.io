@@ -13,17 +13,12 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
-## Draft essay: "Functional Primitives of Agency"
+## Published essay: "Functional Primitives of Agency"
 
-In `src/content/writing/functional-primitives-of-agency.md`, marked `draft: true`, so it is not on the site. Preview drafts locally with `SHOW_DRAFTS=1 npm run build`.
+Live at `/writing/functional-primitives-of-agency/` and first in the featured works.
 
-- [ ] Confirm the five deconstructions: thermostat, plant, animal, neuron, AI agent.
-- [ ] Confirm the three-part argument for irreducibility: necessity (the removal table), distinctness (the four pairs), sufficiency (the candidate sixth primitives).
-- [ ] Confirm the "What I am proposing we do" list is what you want to ask of the industry.
-- [ ] Confirm the line between decision making and control flow.
-- [ ] Confirm the one sentence about your own background in the harness engineering section.
-- [ ] Confirm the account of earlier work, and how the proposal differs from CoALA.
-- [ ] After approval: remove `draft: true`, set the date, and bring the existing "Harness Engineering" article in line with the five names.
+- [ ] Bring the existing "Harness Engineering" article in line with the five names (it still says "context" and "model interface").
+- [ ] Send it through Substack, and post it on X and LinkedIn with a link back.
 
 ## Article review: for Chase to confirm
 
