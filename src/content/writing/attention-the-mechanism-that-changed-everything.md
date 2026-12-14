@@ -1,38 +1,35 @@
 ---
 title: "Attention: The Mechanism That Changed Everything"
-description: "Why sequential models hit a wall with long sequences, and how the attention mechanism - queries, keys, and values - solved the problem and unlocked modern AI."
+description: "Why recurrent networks struggle with long sequences, and how attention, built from queries, keys and values, removed the fixed-size bottleneck."
 date: 2026-03-07
-source: "cdovey.dev"
 ---
-## Introduction
+The MLPs from [the previous article](/writing/deep-networks-and-the-learning-problem/) take fixed-size inputs. An MLP built for a 10-word sentence cannot accept an 11-word one. Text, audio and time series vary in length, and a sequence model also has to capture the **relationships between elements** at different positions.
 
-MLPs are powerful function approximators, but they have a fundamental limitation: they operate on fixed-size inputs. Feed an MLP a sentence of 10 words, it produces an output. Feed it 11 words, it breaks. Real-world sequences, text, audio, time series, vary in length. An architecture that handles sequences needs to process variable-length inputs and, crucially, understand the **relationships between elements** at different positions.
+Recurrent neural networks (RNNs) handle variable length by processing one element at a time and keeping a hidden state that summarizes everything seen so far. That brings its own problems: vanishing gradients over long sequences, no parallelism across time steps, and a hidden state that has to compress the whole sequence into one fixed-size vector.
 
-Recurrent Neural Networks (RNNs) solved the variable-length problem by processing sequences one element at a time, maintaining a hidden state that summarizes everything seen so far. But this sequential bottleneck introduced its own problems: vanishing gradients over long sequences, inability to parallelize, and a hidden state that had to compress an entire sequence into a single fixed-size vector.
-
-The attention mechanism solved all of these problems. Instead of compressing the entire sequence into one vector, attention lets the model look back at every previous element and decide, dynamically, which elements are relevant for the current computation. This is the single most important architectural innovation in the history of deep learning.
+Attention removes the compression. The model looks back at every element and decides, per computation, which ones are relevant. Built into the transformer, it also removes the recurrence. I think it is the most important architectural idea in deep learning.
 
 ## The Sequence Problem
 
-Consider translating a sentence from English to French. An MLP takes a fixed-size input, so you would need to pad or truncate every sentence to the same length. Worse, an MLP treats each input position independently, so it has no way to learn that "the" in position 1 relates to "cat" in position 3.
+Take translation from English to French. An MLP needs every sentence padded or truncated to the same length. It also has separate weights for every input position, so what it learns about a word in position 1 does not transfer to the same word in position 3.
 
 Sequences have structure that matters:
-- **Order matters**: "dog bites man" is different from "man bites dog"
-- **Long-range dependencies**: In "The cat that sat on the mat was orange," the verb "was" depends on "cat" across 5 intervening words
-- **Variable length**: Sentences range from 1 word to hundreds
+- **Order**: "dog bites man" is not "man bites dog".
+- **Long-range dependencies**: in "The cat that sat on the mat was orange", the verb "was" depends on "cat" across 5 intervening words.
+- **Variable length**: sentences range from one word to hundreds.
 
 ## Recurrent Neural Networks (RNNs)
 
-RNNs process sequences by maintaining a **hidden state** that gets updated at each time step:
+An RNN maintains a **hidden state** that is updated at each time step:
 
-```
+```text
 h_t = activation(W_h . h_{t-1} + W_x . x_t + b)
 y_t = W_y . h_t + b_y
 ```
 
-At each step, the RNN takes the current input `x_t` and the previous hidden state `h_{t-1}`, combines them, and produces a new hidden state `h_t`. The hidden state is the network's memory of everything it has seen so far.
+At each step it combines the current input `x_t` with the previous hidden state `h_{t-1}` to produce a new hidden state `h_t`. The same weights are used at every step. The hidden state is the network's memory of everything it has seen.
 
-<svg viewBox="0 0 480 170" xmlns="http://www.w3.org/2000/svg" style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 480 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Recurrent neural network unrolled over four time steps. Each step takes an input x and the previous hidden state h and emits an output y. Gradient strength fades toward earlier steps." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="480" height="170" rx="8" fill="#181818"/>
   <text x="240" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">RNN unrolled through time</text>
   <!-- time step boxes -->
@@ -86,22 +83,22 @@ At each step, the RNN takes the current input `x_t` and the previous hidden stat
 
 ### The Vanishing Gradient Problem in RNNs
 
-Training an RNN means backpropagating through time (BPTT). The gradient at time step 1 requires multiplying gradients through every intermediate step. For a sequence of length T, the gradient is a product of T Jacobian matrices. If the largest eigenvalue of these matrices is less than 1, the product shrinks exponentially. If it is greater than 1, it explodes.
+Training an RNN means backpropagating through time (BPTT). The gradient that links the loss at step T to the state at step 1 is a product of roughly T Jacobian matrices, one per intermediate step. If their norms stay below 1, the product shrinks exponentially. If they exceed 1, it can explode.
 
-For long sequences (T > 20-50), the gradient signal from the end of the sequence to the beginning is effectively zero. The RNN cannot learn long-range dependencies. It forgets.
+In a plain RNN the gradient signal from the end of a sequence has usually faded to nothing within a few tens of steps. The network cannot learn long-range dependencies.
 
-LSTMs (Long Short-Term Memory) and GRUs (Gated Recurrent Units) mitigate this with gating mechanisms that control information flow. But they do not eliminate the fundamental problem: processing is sequential. Each step depends on the previous step, so the computation cannot be parallelized. Training on long sequences is slow.
+LSTMs (Long Short-Term Memory, Hochreiter and Schmidhuber, 1997) and GRUs (Gated Recurrent Units, Cho et al., 2014) mitigate this with gates that control what is kept, written and forgotten. They extend the range considerably but do not remove the limit, and they leave a second problem untouched: processing is sequential. Each step depends on the previous one, so the computation cannot be parallelized across the sequence, and training on long sequences is slow.
 
 ## The Bottleneck Problem
 
-In sequence-to-sequence tasks (like translation), the standard RNN approach was the **encoder-decoder** architecture:
+For sequence-to-sequence tasks such as translation, the standard RNN approach in 2014 was the **encoder-decoder** architecture ([Cho et al.](https://arxiv.org/abs/1406.1078), [Sutskever et al.](https://arxiv.org/abs/1409.3215)):
 
-1. An encoder RNN processes the input sequence, compressing it into a final hidden state (the "context vector")
-2. A decoder RNN generates the output sequence from this context vector
+1. An encoder RNN reads the input sequence and compresses it into its final hidden state (the "context vector").
+2. A decoder RNN generates the output sequence from that context vector.
 
-The problem: the entire input sequence, regardless of length, must be compressed into a single fixed-size vector. For short sequences, this works. For long sequences, information is inevitably lost. The context vector becomes a bottleneck.
+The whole input, whatever its length, has to fit in one fixed-size vector. That works for short sequences. For long ones information is lost, and translation quality drops as sentences get longer.
 
-<svg viewBox="0 0 460 160" xmlns="http://www.w3.org/2000/svg" style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 460 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Encoder-decoder translation of 'The cat sat down' into French. Four encoder steps feed a single context vector, which feeds four decoder steps." style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="460" height="160" rx="8" fill="#181818"/>
   <text x="230" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">the bottleneck problem</text>
   <!-- encoder -->
@@ -126,7 +123,7 @@ The problem: the entire input sequence, regardless of length, must be compressed
   <line x1="204" y1="70" x2="228" y2="70" stroke="#fbbf24" stroke-width="2"/>
   <circle cx="240" cy="70" r="12" fill="#333" stroke="#fbbf24" stroke-width="2"/>
   <text x="240" y="74" fill="#fbbf24" font-family="monospace" font-size="7" text-anchor="middle">ctx</text>
-  <text x="240" y="40" fill="#ef4444" font-family="monospace" font-size="8" text-anchor="middle">bottleneck!</text>
+  <text x="240" y="40" fill="#ef4444" font-family="monospace" font-size="8" text-anchor="middle">bottleneck</text>
   <text x="240" y="50" fill="#ef4444" font-family="monospace" font-size="7" text-anchor="middle">entire sequence</text>
   <text x="240" y="58" fill="#ef4444" font-family="monospace" font-size="7" text-anchor="middle">in one vector</text>
   <line x1="252" y1="70" x2="268" y2="70" stroke="#fbbf24" stroke-width="2"/>
@@ -155,35 +152,37 @@ The problem: the entire input sequence, regardless of length, must be compressed
 
 ## Bahdanau Attention (2014)
 
-Dzmitry Bahdanau proposed a solution in 2014: instead of compressing the input into a single vector, let the decoder look at **all** encoder hidden states and learn which ones are relevant for each output step.
+In 2014 Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio [proposed a fix](https://arxiv.org/abs/1409.0473): keep **all** the encoder hidden states, and let the decoder learn which ones are relevant at each output step.
 
-The idea: at each decoder step, compute a relevance score between the current decoder state and every encoder state. Use these scores as weights to create a weighted combination of encoder states. This weighted combination is the context for the current step.
+At each decoder step, compute a relevance score between the decoder's previous state and every encoder state. Normalize the scores into weights. The weighted sum of encoder states is the context for that step.
 
+```text
+e_i     = v^T . tanh(W_s . s_{t-1} + W_h . h_i)   # alignment score for encoder position i
+alpha_i = exp(e_i) / sum_j exp(e_j)               # attention weights (softmax over positions)
+context = sum_i alpha_i * h_i                     # weighted sum of encoder states
 ```
-score(s_t, h_i) = v^T . tanh(W_s . s_t + W_h . h_i)   # alignment score
-alpha_i = softmax(score(s_t, h_i))                       # attention weights
-context = sum(alpha_i * h_i)                              # weighted sum of encoder states
-```
 
-Where `s_t` is the decoder state at step `t`, `h_i` are the encoder states, and `alpha_i` are the attention weights.
+`s_{t-1}` is the decoder state before it emits output `t`, the `h_i` are the encoder states, and `v`, `W_s` and `W_h` are learned along with the rest of the model. The score is a small feed-forward network, which is why this form is called additive attention.
 
-The attention weights `alpha_i` form a probability distribution over the input sequence. They tell the decoder: "for this output word, focus mostly on these input words." The model learns these weights during training.
+The weights `alpha_i` form a probability distribution over the input positions. They tell the decoder which input words to focus on for this output word, and the context vector is recomputed for every output step.
+
+In 2015 [Luong, Pham and Manning](https://arxiv.org/abs/1508.04025) simplified the scoring. Their multiplicative variants score a pair of states with a dot product (`s_t . h_i`) or a bilinear form (`s_t^T . W . h_i`) in place of the feed-forward network. The dot-product form is the one the transformer builds on.
 
 ## Self-Attention: Attending to Yourself
 
-Bahdanau attention lets a decoder attend to an encoder. **Self-attention** generalizes this: every position in a sequence attends to every other position in the same sequence.
+Bahdanau attention lets a decoder attend to an encoder. **Self-attention** applies the same idea within one sequence: every position attends to every position in that sequence, itself included.
 
-This is the key insight of the transformer. Instead of processing the sequence step by step (like an RNN), self-attention processes all positions simultaneously. Each position directly sees every other position. No information bottleneck. No vanishing gradients through time. Full parallelization.
+Self-attention was already in use alongside recurrent networks. In 2017 Vaswani et al. built a model from it alone in [*Attention Is All You Need*](https://arxiv.org/abs/1706.03762): the transformer. Instead of stepping through the sequence like an RNN, self-attention processes all positions at once. Any two positions are connected in a single step, so there is no bottleneck vector, no long chain of time steps for gradients to fade along, and the work parallelizes across the sequence.
 
 ## The QKV Formulation
 
-The transformer's attention mechanism uses three learned projections of each input: **queries (Q)**, **keys (K)**, and **values (V)**.
+The transformer's attention uses three learned projections of each input: **queries (Q)**, **keys (K)** and **values (V)**.
 
-The analogy: think of a database lookup. You have a **query** (what you are looking for), a set of **keys** (labels for the stored items), and **values** (the stored items themselves). The attention mechanism scores how well each key matches the query, then returns a weighted sum of the values.
+The analogy is a lookup. A **query** is what you are looking for, the **keys** label the stored items, and the **values** are the items. A dictionary returns the one value whose key matches exactly. Attention scores every key against the query and returns a weighted sum of all the values.
 
 Given an input matrix `X` (one row per position, one column per feature):
 
-```
+```text
 Q = X . W_Q    # queries: "what am I looking for?"
 K = X . W_K    # keys: "what do I contain?"
 V = X . W_V    # values: "what do I provide?"
@@ -191,18 +190,18 @@ V = X . W_V    # values: "what do I provide?"
 
 The attention computation:
 
-```
+```text
 Attention(Q, K, V) = softmax(Q . K^T / sqrt(d_k)) . V
 ```
 
 Step by step:
 
-1. **Compute scores**: `Q . K^T` produces a matrix of dot products between every query and every key. Entry (i, j) measures how much position i should attend to position j.
-2. **Scale**: Divide by `sqrt(d_k)` where `d_k` is the dimension of the keys. Without scaling, for large `d_k` the dot products become large, pushing softmax into regions with tiny gradients.
-3. **Normalize**: Apply softmax row-wise, converting scores to probabilities. Each row sums to 1.
-4. **Aggregate**: Multiply by V, producing a weighted sum of values for each position.
+1. **Compute scores**: `Q . K^T` is the matrix of dot products between every query and every key. Entry (i, j) measures how much position i should attend to position j.
+2. **Scale**: divide by `sqrt(d_k)`, where `d_k` is the dimension of the keys.
+3. **Normalize**: apply softmax to each row, turning scores into weights that sum to 1.
+4. **Aggregate**: multiply by `V`, giving each position a weighted sum of the values.
 
-<svg viewBox="0 0 480 220" xmlns="http://www.w3.org/2000/svg" style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 480 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Scaled dot-product attention. Input X is projected to Q, K and V. Q times K transpose is divided by the square root of d_k and passed through softmax to give attention weights A, which multiply V to give the output." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="480" height="220" rx="8" fill="#181818"/>
   <text x="240" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">scaled dot-product attention</text>
   <!-- input X -->
@@ -256,26 +255,26 @@ Step by step:
 
 ### Why sqrt(d_k)?
 
-Without the scaling factor, the dot products `Q . K^T` grow proportionally to `d_k`. When `d_k = 64` (the per-head size in the base transformer), the scores already have a standard deviation around 8, and for larger `d_k` they can reach the hundreds. Softmax of large values produces near-one-hot distributions with near-zero gradients. Dividing by `sqrt(d_k)` keeps the variance of the scores around 1, maintaining healthy gradients.
+If the components of a query and a key are independent with mean 0 and variance 1, their dot product has variance `d_k`, so a standard deviation of `sqrt(d_k)`. At `d_k = 64` (the per-head size in the base transformer) that is already 8. Softmax over scores that far apart is close to one-hot, and its gradients are close to zero. Dividing by `sqrt(d_k)` brings the variance of the scores back to about 1.
 
 ## Multi-Head Attention
 
-A single attention head can only learn one type of relationship. "Multi-head attention" runs multiple attention heads in parallel, each with its own Q, K, V projections, then concatenates and projects the results:
+A single attention head produces one set of weights per position, so it has to average over everything that position needs. Multi-head attention runs several heads in parallel, each with its own Q, K and V projections, then concatenates the results and projects them:
 
-```
+```text
 head_i = Attention(X . W_Q_i, X . W_K_i, X . W_V_i)
 MultiHead(X) = Concat(head_1, ..., head_h) . W_O
 ```
 
-With 8 heads (typical for base models) and `d_model = 512`, each head works with `d_k = 512/8 = 64` dimensions. Different heads learn different types of attention patterns:
-- One head might attend to the previous word (syntactic adjacency)
-- Another might attend to the subject of the sentence (semantic role)
-- Another might attend to the verb (predicate structure)
-- Another might learn positional patterns
+The base transformer uses 8 heads with `d_model = 512`, so each head works in `d_k = 512/8 = 64` dimensions and the total cost is close to that of one full-width head. Different heads can learn different patterns:
+- One might attend to the previous word (adjacency).
+- Another might attend to the subject of the sentence.
+- Another might attend to the verb.
+- Another might learn purely positional patterns.
 
-The concatenation and output projection `W_O` combine these different views into a unified representation.
+The output projection `W_O` combines these views into one representation.
 
-<svg viewBox="0 0 460 180" xmlns="http://www.w3.org/2000/svg" style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
+<svg viewBox="0 0 460 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Multi-head attention. Input X feeds h parallel attention heads whose outputs are concatenated and projected by W_O to an output of size d_model." style="max-width:500px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <rect width="460" height="180" rx="8" fill="#181818"/>
   <text x="230" y="18" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">multi-head attention</text>
   <!-- input -->
@@ -323,31 +322,29 @@ The concatenation and output projection `W_O` combine these different views into
 
 ## What Attention Actually Learns
 
-Attention patterns in trained models reveal interpretable structure. In language models:
+Attention patterns in trained models show interpretable structure. Head types reported in the literature include:
 
-- **Syntactic heads**: Attend to the syntactic parent/child of each word. Verbs attend to their subjects.
-- **Positional heads**: Attend to the previous or next position, implementing local context.
-- **Rare word heads**: Attend backward to infrequent tokens that carry high information content.
-- **Separator heads**: Attend to punctuation and sentence boundaries.
-- **Induction heads**: Detect repeated patterns. If "A B ... A" appears, attend from the second A back to B to predict what comes next.
+- **Syntactic heads**: attend along syntactic relations, such as a verb to its subject or object.
+- **Positional heads**: attend to the previous or next position, giving local context.
+- **Rare word heads**: attend to the least frequent tokens in the sentence.
+- **Separator heads**: attend to punctuation and delimiter tokens.
+- **Induction heads**: detect repeated patterns. If "A B ... A" appears, the second A attends back to B to predict what comes next.
 
-These patterns emerge from training, not from any explicit programming. The network discovers that these attention strategies are useful for predicting the next token.
+The first three were described in translation encoders by [Voita et al. (2019)](https://arxiv.org/abs/1905.09418), separator and syntactic heads in BERT by [Clark et al. (2019)](https://arxiv.org/abs/1906.04341), and induction heads in language models by [Olsson et al. (2022)](https://arxiv.org/abs/2209.11895). None of this is programmed. The patterns emerge because they are useful for the training objective.
 
 ## Computational Complexity
 
-Self-attention has a critical trade-off. Computing `Q . K^T` produces an `n x n` matrix where `n` is the sequence length. This means:
+`Q . K^T` is an `n x n` matrix, where `n` is the sequence length:
 
-- **Time complexity**: O(n^2 * d) per layer
-- **Memory complexity**: O(n^2) for storing the attention matrix
+- **Time**: O(n^2 * d) per layer.
+- **Memory**: O(n^2) for the attention matrix.
 
-For a sequence of 1000 tokens, the attention matrix has 1,000,000 entries. For 10,000 tokens, 100,000,000 entries. This quadratic scaling is the primary bottleneck for processing long sequences.
+For 1,000 tokens the matrix has 1,000,000 entries. For 10,000 tokens, 100,000,000. This quadratic scaling is the main cost of processing long sequences.
 
-Various approaches address this:
-- **Sparse attention**: Only compute attention for a subset of position pairs
-- **Linear attention**: Approximate the softmax with kernel functions to achieve O(n) complexity
-- **Flash Attention**: Exact attention computed in a memory-efficient way using tiling and recomputation
-- **Sliding window attention**: Only attend within a fixed-size window around each position
+Approaches to reducing it:
+- **Sparse attention**: compute attention for a subset of position pairs.
+- **Sliding window attention**: attend only within a fixed-size window around each position.
+- **Linear attention**: approximate the softmax kernel to get O(n) cost.
+- **FlashAttention**: exact attention, still quadratic in time, computed block by block so the full `n x n` matrix is never stored in GPU memory.
 
-## Key Takeaways
-
-RNNs process sequences step by step and suffer from vanishing gradients over long sequences. The encoder-decoder bottleneck forces the entire input into a single vector. Attention eliminates both problems by letting every position directly access every other position. The QKV formulation provides a learnable, differentiable mechanism for dynamic information retrieval. Multi-head attention runs multiple attention patterns in parallel. The cost is O(n^2) computation, which is the defining constraint of transformer architectures.
+The quadratic cost is the defining constraint of the architecture built on this mechanism, covered in [the transformer article](/writing/the-transformer-architecture-of-modern-ai/).

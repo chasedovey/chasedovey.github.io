@@ -1,83 +1,76 @@
 ---
 title: "Deep Networks and the Learning Problem"
-description: "How stacking neurons creates universal function approximators, and the mathematical machinery that finally solved the credit assignment problem that froze AI for fifteen years."
+description: "How smooth activations, a loss function and the chain rule let multi-layer networks learn, solving the credit assignment problem that stalled the perceptron."
 date: 2026-03-06
-source: "cdovey.dev"
 ---
-## Introduction
+The [perceptron article](/writing/the-perceptron-rise-fall-and-resurrection/) ended with a problem in code. `mlp()`, a two-layer network, solves XOR when every weight is set by hand. Training it with `train()`, the perceptron learning rule, fails. The rule computes `error = target - output`, but hidden neurons have no targets. The output neuron knows it got XOR wrong. The hidden neurons do not know what they should have produced. That is the credit assignment problem.
 
-The previous post ended with a problem expressed in code. I built `mlp()`, a two-layer network that solves XOR when every weight is set by hand. Then I tried to train it with `train()`, the perceptron learning rule, and it failed. The learning rule computes `error = target - output`, but hidden neurons have no targets. The output neuron knows it got XOR wrong. The hidden neurons do not know what they should have produced. That is the credit assignment problem.
+Rosenblatt worked on it for the last decade of his life. He built multi-layer networks with random hidden projections and trainable output layers, but never found a way to propagate learning into the hidden connections. In 1969 Minsky and Papert proved the limits of the single-layer model, and neural network research stalled for over fifteen years.
 
-Rosenblatt spent the last decade of his life trying to solve it. He built multi-layer networks with random hidden projections and trainable output layers, but he never found a way to propagate learning into the hidden connections. Minsky and Papert proved the single-layer model was fundamentally limited. The field froze for over fifteen years.
+Three changes turn a single-layer perceptron into a trainable deep network:
 
-The solution was hiding in calculus the entire time. Three changes turn a single-layer perceptron into a trainable deep network:
-
-1. Replace the step function with a smooth, differentiable activation
-2. Define a continuous measure of how wrong the output is (a loss function)
-3. Use the chain rule to propagate that error backward through every layer
-
-Each change is simple on its own. Together, they solve the problem that killed neural network research and launch the field that eventually produces modern deep learning. Let me build each piece.
+1. Replace the step function with a smooth, differentiable activation.
+2. Define a continuous measure of how wrong the output is (a loss function).
+3. Use the chain rule to propagate that error backward through every layer.
 
 ## The Step Function Problem
 
-The perceptron uses a step function: output 1 if `z >= 0`, output 0 otherwise. The output is binary. There is nothing in between.
+The perceptron uses a step function: output 1 if `z >= 0`, otherwise 0.
 
-For a single layer, this works fine. The perceptron learning rule does not need to know *how wrong* the output is, only *that* it is wrong. The update `w = w + eta * (t - y) * x` uses the raw error (which is -1, 0, or +1) as a correction signal. That is enough when every weight connects directly to the output.
+For a single layer this is fine. The perceptron rule does not need to know how wrong the output is, only that it is wrong. The update `w = w + eta * (t - y) * x` uses the raw error (-1, 0 or +1) as a correction signal, which is enough when every weight connects directly to the output.
 
-For hidden layers, it is not enough. I need to answer a different question: "How much should I change this hidden weight to reduce the error at the output?" That question requires a derivative. If I change a hidden weight by a small amount, how much does the output change? For the step function, the answer is almost always zero. The output is flat (derivative zero) everywhere except at `z = 0`, where it jumps discontinuously (derivative undefined). A tiny change in any hidden weight produces either no change in the output or an infinite change. There is no gradient to follow.
+A hidden weight needs a different answer: if I change it by a small amount, how much does the output change? That is a derivative, and the step function does not have a useful one. It is flat everywhere except at `z = 0`, where it jumps. A small change in a hidden weight either does nothing to the output or flips it outright. There is no gradient to follow.
 
-```
+```text
 Step function:
     y = 1 if z >= 0, else 0
 
     Derivative:
-    dy/dz = 0    everywhere except z = 0
+    dy/dz = 0            everywhere except z = 0
     dy/dz = undefined    at z = 0
 ```
 
-The fix: replace the step function with something smooth. Something whose output changes gradually as the input changes, so that the derivative exists everywhere and tells me which direction to push.
+The fix is an activation whose output changes gradually with its input, so the derivative exists everywhere and says which direction to push.
 
 ## Activation Functions
 
 ### Sigmoid: The Historical Fix
 
-The function that made deep learning possible is the logistic sigmoid:
+The logistic sigmoid:
 
-```
+```text
 sigmoid(z) = 1 / (1 + exp(-z))
 ```
 
-It looks like the step function with the hard edge smoothed out. For large positive `z`, the output approaches 1. For large negative `z`, it approaches 0. At `z = 0`, the output is exactly 0.5. The transition between 0 and 1 is smooth, and the derivative exists everywhere:
+It is the step function with the edge smoothed out. Large positive `z` gives an output near 1, large negative `z` gives an output near 0, and `z = 0` gives exactly 0.5. The derivative exists everywhere:
 
-```
+```text
 sigmoid'(z) = sigmoid(z) * (1 - sigmoid(z))
 ```
 
-The derivative has a convenient property: it can be computed from the output alone. If `a = sigmoid(z)`, then `sigmoid'(z) = a * (1 - a)`. No need to store `z`. This matters for efficiency during backpropagation.
+The derivative can be computed from the output alone: if `a = sigmoid(z)`, then `sigmoid'(z) = a * (1 - a)`. Backpropagation does not need to store `z`.
 
-The maximum derivative is 0.25, at `z = 0`. For large `|z|`, the derivative approaches zero. The function *saturates*: when the neuron is confidently on or confidently off, the gradient vanishes. This will become a serious problem in deep networks, but for now it is enough that the derivative exists at all.
+The derivative peaks at 0.25, at `z = 0`, and approaches zero for large `|z|`. The function saturates: when the neuron is confidently on or off, the gradient nearly disappears. That becomes a serious problem in deep networks.
 
-This is the activation function that [Rumelhart, Hinton, and Williams used in 1986](https://www.nature.com/articles/323533a0) to demonstrate backpropagation on multi-layer networks. It is the function that ended the AI winter.
+This is the activation [Rumelhart, Hinton and Williams used in 1986](https://www.nature.com/articles/323533a0) to demonstrate backpropagation on multi-layer networks.
 
 ### ReLU: The Modern Default
 
-Sigmoid's saturation problem motivated the search for alternatives. The breakthrough came from a deceptively simple function:
-
-```
+```text
 relu(z) = max(0, z)
 ```
 
-Zero for negative inputs. Identity for positive inputs. The derivative is 0 or 1. No saturation for positive values, so gradients flow without shrinking. [Nair and Hinton demonstrated in 2010](https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf) that ReLU significantly improved training of deep networks.
+Zero for negative inputs, identity for positive inputs. The derivative is 0 or 1, so there is no saturation for positive values and gradients pass through without shrinking. [Nair and Hinton (2010)](https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf) showed rectified linear units improved restricted Boltzmann machines, and [Glorot, Bordes and Bengio (2011)](https://proceedings.mlr.press/v15/glorot11a.html) showed deep supervised networks train as well or better with them than with tanh.
 
-The tradeoff: neurons with negative pre-activations have zero gradient. If a neuron's weighted sum goes negative and stays there, it stops learning entirely. These "dead neurons" are the cost of ReLU's simplicity.
+The tradeoff: a neuron with a negative pre-activation has zero gradient. If its weighted sum goes negative for every input and stays there, it stops learning. These are "dead neurons".
 
 ### GELU: The Transformer's Choice
 
-```
+```text
 gelu(z) = z * Phi(z)
 ```
 
-Where `Phi(z)` is the standard Gaussian cumulative distribution function. GELU smoothly gates the input by its own probability of being positive under a Gaussian distribution. For large positive values, GELU approaches the identity (like ReLU). For large negative values, it approaches zero (like ReLU). But the transition is smooth, with a small negative dip near `z = -0.75`. This is the activation used in GPT, BERT, and most modern transformers.
+`Phi(z)` is the standard Gaussian cumulative distribution function, so GELU weights the input by the probability that a standard normal variable falls below it. For large positive values it approaches the identity and for large negative values it approaches zero, both like ReLU. The transition is smooth, with a small negative dip that bottoms out near `z = -0.75`. [Hendrycks and Gimpel](https://arxiv.org/abs/1606.08415) introduced it in 2016, and it is the activation used in BERT and the GPT models.
 
 <svg viewBox="0 0 480 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparison of four activation functions: step (binary jump), sigmoid (smooth S-curve), ReLU (bent line at zero), and GELU (smooth bent line with slight negative dip). Each shown on the same axes to highlight the progression from non-differentiable to smooth." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Activation function comparison: step, sigmoid, ReLU, GELU</title>
@@ -112,29 +105,29 @@ Where `Phi(z)` is the standard Gaussian cumulative distribution function. GELU s
   <text x="316" y="124" fill="#fbbf24" font-family="monospace" font-size="8">GELU (transformers)</text>
   <!-- Annotation -->
   <text x="350" y="160" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">the step function has</text>
-  <text x="350" y="173" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">zero gradient everywhere</text>
+  <text x="350" y="173" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">zero gradient almost everywhere</text>
   <text x="350" y="186" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">smooth functions have</text>
   <text x="350" y="199" fill="#999" font-family="monospace" font-size="8" text-anchor="middle">gradients calculus can use</text>
 </svg>
 
-*Figure 1: Four activation functions on the same axes. The step function (dashed gray) is the perceptron's original activation, binary with zero derivative. Sigmoid (cyan) was the first differentiable replacement, enabling backpropagation in 1986. ReLU (green) solved the vanishing gradient problem with a constant derivative of 1 for positive inputs. GELU (yellow) is the smooth variant used in modern transformers.*
+*Figure 1: Four activation functions on the same axes. The step function (dashed gray) is binary, with zero derivative wherever the derivative exists. Sigmoid (cyan) is the differentiable replacement used to demonstrate backpropagation in 1986. ReLU (green) has a constant derivative of 1 for positive inputs. GELU (yellow) is the smooth variant used in many transformers.*
 
 ## The MLP: Architecture and Forward Pass
 
-With a differentiable activation function, I can revisit the multilayer perceptron from the previous post. The architecture is the same: input layer, one or more hidden layers, output layer. Each layer computes a weighted sum plus bias, then applies an activation function. The difference is that the activation is now sigmoid instead of step, and the output is a continuous value between 0 and 1 instead of a hard 0 or 1.
+The architecture is the multilayer perceptron from the previous article: an input layer, one or more hidden layers, an output layer. Each layer computes a weighted sum plus bias and applies an activation. The activation is now sigmoid instead of step, so the output is a continuous value between 0 and 1.
 
-For a two-layer network (one hidden layer, one output layer), the forward pass is:
+For one hidden layer and one output layer, the forward pass is:
 
-```
+```text
 Hidden layer:   z1 = W1 @ x + b1      a1 = sigmoid(z1)
 Output layer:   z2 = W2 @ a1 + b2     y  = sigmoid(z2)
 ```
 
-The complete function is a composition: `f(x) = sigmoid(W2 @ sigmoid(W1 @ x + b1) + b2)`. Each layer transforms its input. The composition of transformations can represent nonlinear decision boundaries, exactly the kind the perceptron could not express.
+The whole function is a composition: `f(x) = sigmoid(W2 @ sigmoid(W1 @ x + b1) + b2)`. Composed transformations can represent nonlinear decision boundaries, which the perceptron could not.
 
-How powerful is this? In 1989, George Cybenko proved the [universal approximation theorem](https://link.springer.com/article/10.1007/BF02551274): a single hidden layer with enough neurons and a non-constant, bounded, continuous activation function (like sigmoid) can approximate any continuous function on a compact set to arbitrary accuracy. Kurt Hornik extended this in 1991 to show the result holds for a broader class of activations. The MLP is not just more powerful than a perceptron. It is a universal function approximator.
+The universal approximation theorem says how far this goes. In 1989 George Cybenko [proved](https://link.springer.com/article/10.1007/BF02551274) that a network with one hidden layer of sigmoidal units and a linear output can approximate any continuous function on a compact set to arbitrary accuracy, given enough hidden units. Hornik, Stinchcombe and White proved a similar result independently the same year. In 1991 Kurt Hornik showed it holds for any bounded, non-constant, continuous activation: the property comes from the layered architecture, not from sigmoid in particular.
 
-The catch is "enough neurons." A single hidden layer can represent anything in theory, but in practice it may need an astronomically large number of neurons. Deep networks, those with many layers, can often represent the same functions far more efficiently. Depth is not about what you can represent, it is about how efficiently you can represent it.
+The theorem is an existence result. It does not say how many neurons are needed, and it does not say that training will find the right weights. A single hidden layer can represent anything in theory, but it may need an impractically large number of neurons. Deep networks can often represent the same functions with far fewer. Depth is about how efficiently a function can be represented, not whether it can be.
 
 <svg viewBox="0 0 480 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Multilayer perceptron with 2 input nodes, 2 hidden nodes with sigmoid activation, and 1 output node. Matrix dimensions annotated on connections. Animated signal pulse flows left to right through the network." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>MLP architecture: 2 inputs, 2 hidden neurons (sigmoid), 1 output neuron (sigmoid), with matrix dimensions and animated forward pass</title>
@@ -199,69 +192,65 @@ The catch is "enough neurons." A single hidden layer can represent anything in t
   <text x="400" y="160" fill="#888" font-family="monospace" font-size="7" text-anchor="middle">+ b2 (1x1)</text>
 </svg>
 
-*Figure 2: A 2-2-1 MLP for XOR. Two inputs feed into two hidden neurons (each applying sigmoid), which feed into one output neuron (also sigmoid). The weight matrices W1 (2x2) and W2 (1x2) are the learnable parameters. The forward pass flows left to right: inputs are transformed by the hidden layer into a new representation, then the output layer classifies that representation.*
+*Figure 2: A 2-2-1 MLP for XOR. Two inputs feed two sigmoid hidden neurons, which feed one sigmoid output neuron. The weight matrices W1 (2x2) and W2 (1x2) and the biases are the learnable parameters.*
 
 ## The Learning Problem: Loss Functions
 
-Now I have a differentiable architecture that can represent nonlinear functions. The next question: how do I measure "wrong" precisely enough for calculus to work with?
-
-The perceptron used `error = target - output`, which takes values in {-1, 0, 1}. With sigmoid outputs between 0 and 1, I need a continuous measure of distance between the output and the target.
+The perceptron used `error = target - output`, which takes values in {-1, 0, 1}. With sigmoid outputs between 0 and 1, I need a continuous measure of distance between output and target that calculus can work with.
 
 ### Mean Squared Error
 
-The simplest option: square the difference.
+The simplest option is to square the difference:
 
-```
+```text
 L = (target - output)^2
 ```
 
-Derivative with respect to the output: `dL/dy = -2(target - output)`. Simple and intuitive. But for classification with sigmoid, MSE has a problem. When the output is confidently wrong (sigmoid near 0 but target is 1, or near 1 but target is 0), sigmoid's derivative is tiny, so the combined gradient is small. The model learns slowly exactly when it is most wrong.
+The derivative with respect to the output is `dL/dy = -2(target - output)`. For classification with sigmoid, MSE has a problem. When the output is confidently wrong (near 0 with target 1, or near 1 with target 0), sigmoid's derivative is tiny, so the combined gradient is small. The model learns slowest when it is most wrong.
 
 ### Cross-Entropy: The Right Loss for Classification
 
-```
+```text
 L = -[t * log(y) + (1-t) * log(1-y)]
 ```
 
-Where `t` is the target (0 or 1) and `y` is the sigmoid output. When `t = 1`, the loss is `-log(y)`: the closer `y` is to 1, the smaller the loss. When `y` approaches 0 (confidently wrong), the loss goes to infinity. The loss heavily penalizes confident wrong answers.
+`t` is the target (0 or 1) and `y` is the sigmoid output. When `t = 1` the loss is `-log(y)`: small when `y` is near 1, unbounded as `y` approaches 0. Confident wrong answers are penalized heavily.
 
-The derivative of cross-entropy with respect to the sigmoid output is `(y - t) / (y * (1 - y))`. Combined with sigmoid's derivative `y * (1 - y)`, the compound gradient for the output layer simplifies to:
+The derivative of cross-entropy with respect to the sigmoid output is `(y - t) / (y * (1 - y))`. Multiplied by sigmoid's derivative `y * (1 - y)`, the gradient at the output pre-activation simplifies to:
 
-```
+```text
 dL/dz = y - t
 ```
 
-The `y * (1 - y)` terms cancel. There is no saturation. The gradient is simply the difference between the output and the target. This is why cross-entropy became the default loss for classification: the gradient signal stays strong regardless of how wrong the output is.
+The `y * (1 - y)` terms cancel, so the output unit's saturation no longer suppresses the gradient. The gradient is the difference between output and target, and it is largest when the output is most wrong. This is why cross-entropy is the default loss for classification.
 
 ## The Chain Rule: Why Calculus Solves Credit Assignment
 
-This is the conceptual core of the post. Everything before this was setup. The credit assignment problem, the one that stumped Rosenblatt for a decade and froze the field, reduces to a single idea from calculus.
+Given a loss `L` computed at the output, how much is each weight in each layer responsible? Formally, I need `dL/dw` for every weight `w`.
 
-The question is: given a loss `L` computed at the output, how much is each weight in each layer responsible? Formally, I need `dL/dw` for every weight `w` in every layer.
+In a two-layer network the loss depends on the output `y`, which depends on the output pre-activation `z2`, which depends on the hidden activations `a1`, which depend on the hidden pre-activations `z1`, which depend on the first-layer weights `W1`:
 
-Consider a two-layer network. The loss depends on the output `y`, which depends on the output pre-activation `z2`, which depends on the hidden activations `a1`, which depends on the hidden pre-activations `z1`, which depends on the first-layer weights `W1`. It is a chain of dependencies:
-
-```
+```text
 W1 -> z1 -> a1 -> z2 -> y -> L
 ```
 
-The chain rule says: if `L` depends on `y` which depends on `z2` which depends on `a1` which depends on `z1` which depends on `W1`, then:
+The chain rule turns that chain of dependencies into a product:
 
-```
+```text
 dL/dW1 = dL/dy * dy/dz2 * dz2/da1 * da1/dz1 * dz1/dW1
 ```
 
-Each factor in that product is a local derivative. `dL/dy` is the loss derivative. `dy/dz2` is the activation derivative. `dz2/da1` is just the output weight matrix. `da1/dz1` is the hidden activation derivative. `dz1/dW1` is just the input. Every factor can be computed from values already available during the forward pass.
+Each factor is a local derivative. `dL/dy` is the loss derivative. `dy/dz2` is the output activation derivative. `dz2/da1` is the output weight matrix. `da1/dz1` is the hidden activation derivative. `dz1/dW1` is the input. Every one of them can be computed from values the forward pass already produced.
 
-The credit assignment problem was never about missing information. The forward pass computes everything needed. The chain rule tells you how to use it. The line that solves the problem is:
+Credit assignment was never a problem of missing information. The step that solves it is:
 
-```
+```text
 dL/da1 = W2^T @ dL/dz2
 ```
 
-The output weight matrix `W2`, transposed, distributes the output error back to each hidden neuron in proportion to that neuron's connection strength. A hidden neuron connected to the output by a large positive weight gets a large share of the blame. A neuron connected by a small weight gets little blame. A neuron connected by a negative weight gets blame in the opposite direction.
+The transposed output weight matrix distributes the output error back to each hidden neuron in proportion to its connection strength. A hidden neuron connected to the output by a large positive weight gets a large share of the blame. A small weight gets little. A negative weight gets blame with the opposite sign.
 
-This is exactly what Rosenblatt could not do. His learning rule needed a target for each neuron. The chain rule replaces targets with gradients. Hidden neurons do not need targets because the chain rule computes their contribution to the error directly from the network's own weights.
+Rosenblatt's learning rule needed a target for each neuron. The chain rule replaces targets with gradients: a hidden neuron's contribution to the error is computed from the network's own weights.
 
 <svg viewBox="0 0 480 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Computational graph of a small neural network showing the forward pass computing values left to right and the backward pass propagating gradients right to left via the chain rule. Each node shows the local derivative used in the chain." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Computational graph: forward pass computes values left to right, backward pass propagates gradients right to left using the chain rule</title>
@@ -344,24 +333,24 @@ This is exactly what Rosenblatt could not do. His learning rule needed a target 
   <text x="240" y="230" text-anchor="middle" fill="#22d3ee" font-family="monospace" font-size="8">W2^T distributes blame to hidden neurons</text>
 </svg>
 
-*Figure 3: The computational graph of a two-layer network. Top row: the forward pass computes values from left to right. Bottom row: the backward pass propagates gradients from right to left by multiplying local derivatives at each step. The chain rule connects the output error to every weight in the network. The key step is W2^T, which distributes blame from the output to hidden neurons in proportion to their connection strength.*
+*Figure 3: The computational graph of a two-layer network. Top row: the forward pass computes values left to right. Bottom row: the backward pass propagates gradients right to left, multiplying by a local derivative at each step. W2^T is the step that distributes blame from the output to the hidden neurons.*
 
 ## Backpropagation: The Algorithm
 
 ### History
 
-[Paul Werbos described backpropagation in his 1974 PhD thesis *Beyond Regression*](https://gwern.net/doc/ai/nn/1974-werbos.pdf). The work went largely unnoticed. In 1986, [David Rumelhart, Geoffrey Hinton, and Ronald Williams published *Learning Representations by Back-Propagating Errors*](https://www.nature.com/articles/323533a0) in Nature, demonstrating backpropagation on multi-layer networks and showing that hidden layers learn useful intermediate representations. This paper ended the AI winter and revived neural network research.
-
-The algorithm has two phases: a forward pass that computes the output, and a backward pass that computes the gradient of the loss with respect to every weight.
+Seppo Linnainmaa published the underlying method, reverse-mode automatic differentiation, in 1970. [Paul Werbos described backpropagation in his 1974 PhD thesis *Beyond Regression*](https://gwern.net/doc/ai/nn/1974-werbos.pdf), which went largely unnoticed. In 1986 [David Rumelhart, Geoffrey Hinton and Ronald Williams published *Learning Representations by Back-Propagating Errors*](https://www.nature.com/articles/323533a0) in Nature, demonstrating backpropagation on multi-layer networks and showing that hidden layers learn useful intermediate representations. That paper is the one that revived neural network research.
 
 ### Step by Step
 
-```
+The algorithm has a forward pass that computes the output and a backward pass that computes the gradient of the loss with respect to every weight.
+
+```text
 1. FORWARD PASS
    For each layer (input to output):
        z = W @ a_prev + b          (weighted sum)
        a = sigmoid(z)               (activation)
-       Store z and a for use in backward pass
+       Store a for use in the backward pass
 
 2. COMPUTE LOSS
    L = -[t * log(y) + (1-t) * log(1-y)]    (cross-entropy)
@@ -373,7 +362,7 @@ The algorithm has two phases: a forward pass that computes the output, and a bac
        dL/db = delta                          (bias gradient)
 
    For each hidden layer (output to input):
-       delta = (W_next^T @ delta_next) * sigmoid'(a)    (propagate + activate)
+       delta = (W_next^T @ delta_next) * a * (1 - a)    (propagate, then gate)
        dL/dW = delta @ a_prev^T                          (weight gradient)
        dL/db = delta                                      (bias gradient)
 
@@ -383,15 +372,15 @@ The algorithm has two phases: a forward pass that computes the output, and a bac
        b = b - eta * dL/db
 ```
 
-The key line is `delta = (W_next^T @ delta_next) * sigmoid'(a)`. This propagates the error from the next layer back to the current layer. The transposed weight matrix distributes blame. The activation derivative gates it. This is the credit assignment step that Rosenblatt could never perform.
+The key line is `delta = (W_next^T @ delta_next) * a * (1 - a)`, where the last product is elementwise. The transposed weight matrix distributes blame from the next layer, and the activation derivative `a * (1 - a)` gates it.
 
 ### Worked Example
 
-I will trace one forward and backward pass through a 2-2-1 network with specific weights. This is the XOR architecture from the perceptron post, but now with sigmoid activations and backpropagation.
+One forward and backward pass through a 2-2-1 network with specific weights. This is the XOR architecture from the perceptron article, now with sigmoid activations.
 
 **Setup:**
 
-```
+```text
 W1 = [[0.5, -0.3],     b1 = [0.1, -0.2]
       [0.2,  0.8]]
 
@@ -402,7 +391,7 @@ Input: x = [1, 0]      Target: t = 1
 
 **Forward pass:**
 
-```
+```text
 Hidden layer:
     z1[0] = 0.5*1 + (-0.3)*0 + 0.1 = 0.6
     z1[1] = 0.2*1 + 0.8*0 + (-0.2) = 0.0
@@ -417,11 +406,11 @@ Loss:
     L = -[1*log(0.6195) + 0*log(0.3805)] = 0.4789
 ```
 
-The network outputs 0.6195. The target is 1. The loss is 0.4789. Now I propagate the error backward.
+The network outputs 0.6195 against a target of 1, for a loss of 0.4789.
 
 **Backward pass:**
 
-```
+```text
 Output delta (cross-entropy + sigmoid simplification):
     delta2 = y - t = 0.6195 - 1 = -0.3805
 
@@ -431,9 +420,9 @@ Output weight gradients:
     dL/db2    = -0.3805
 ```
 
-Now the key step. Propagate the error to the hidden layer:
+Then the error is propagated to the hidden layer:
 
-```
+```text
 Error distributed to hidden neurons:
     dL/da1[0] = W2[0] * delta2 = 0.6 * (-0.3805) = -0.2283
     dL/da1[1] = W2[1] * delta2 = (-0.4) * (-0.3805) = 0.1522
@@ -449,7 +438,7 @@ Hidden weight gradients:
     dL/dW1[1][1] = delta1[1] * x[1] =  0.0381 * 0 =  0.0000
 ```
 
-Every weight in the network now has a gradient. The output weights get gradients directly from the output error. The hidden weights get gradients via the chain rule, with `W2^T` distributing blame and `sigmoid'` gating it. The weight update `w = w - eta * dL/dw` nudges every weight in the direction that reduces the loss. No hand-design. No per-neuron targets. Just the chain rule.
+Every weight now has a gradient. The output weights get theirs directly from the output error. The hidden weights get theirs through the chain rule, with `W2^T` distributing blame and the sigmoid derivative gating it. The update `w = w - eta * dL/dw` nudges each weight in the direction that reduces the loss, with no hand-design and no per-neuron targets.
 
 <svg viewBox="0 0 480 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated two-phase diagram of a neural network. Phase 1: green signal pulses flow forward from inputs through hidden to output, computing values. Phase 2: red gradient pulses flow backward from the loss through output and hidden layers, computing weight updates." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Forward pass (green, left to right) followed by backward pass (red, right to left) through a 2-2-1 network</title>
@@ -548,37 +537,37 @@ Every weight in the network now has a gradient. The output weights get gradients
   <text x="240" y="260" fill="#ccc" font-family="monospace" font-size="8" text-anchor="middle">every weight gets a gradient. every weight learns.</text>
 </svg>
 
-*Figure 4: Backpropagation in action. Phase 1 (green/cyan): the forward pass computes values from inputs through hidden to output. Phase 2 (red): the backward pass propagates gradients from the loss back through the network. The output error y - t is distributed to hidden neurons via W2^T, then to input weights via the chain rule. Every weight in every layer gets a gradient and updates accordingly.*
+*Figure 4: Backpropagation. Phase 1 (green and cyan): the forward pass computes values from inputs through hidden to output. Phase 2 (red): the backward pass carries the output error y - t to the hidden neurons through W2^T, then to the first-layer weights.*
 
 ## Gradient Descent
 
-Backpropagation computes the gradient `dL/dw` for every weight. The gradient points in the direction of steepest increase of the loss. To reduce the loss, I move in the opposite direction:
+Backpropagation computes `dL/dw` for every weight. The gradient points in the direction of steepest increase of the loss, so to reduce the loss I step the other way:
 
-```
+```text
 w = w - eta * dL/dw
 ```
 
-This is gradient descent. The learning rate `eta` controls step size. But there are several variants, and the choice matters.
+The learning rate `eta` controls the step size. The variants differ in how the gradient is estimated and how the step is scaled.
 
-**Vanilla gradient descent** computes the gradient over the entire training set, then takes one step. Stable but slow. For large datasets, computing the full gradient before each step is prohibitive.
+**Batch gradient descent** computes the gradient over the entire training set, then takes one step. Stable but slow: for large datasets a full pass per step is prohibitive.
 
-**Stochastic gradient descent (SGD)** computes the gradient on a single random training example, then takes a step. Noisy but fast. Each step is cheap, and the noise actually helps escape shallow local minima. This is what makes training on millions of examples feasible.
+**Stochastic gradient descent (SGD)** computes the gradient on a single random training example, then steps. Each step is cheap and noisy, and the noise can help the optimizer escape shallow local minima.
 
-**Mini-batch SGD** is the practical compromise: compute the gradient on a small batch of examples (typically 32 to 512), then step. It reduces noise while keeping updates frequent. This is the standard in practice.
+**Mini-batch SGD** is the practical compromise: compute the gradient on a small batch (typically 32 to 512 examples), then step. It reduces noise while keeping updates frequent, and it is the standard in practice.
 
-**Momentum** adds inertia to the updates:
+**Momentum** adds inertia:
 
-```
+```text
 v = beta * v + dL/dw
 w = w - eta * v
 ```
 
-The velocity `v` accumulates a running average of past gradients. When gradients point in the same direction across multiple steps, the velocity builds up and the steps get larger. When gradients oscillate, the velocity dampens them. Like a ball rolling downhill: it accelerates on consistent slopes and resists zig-zagging.
+The velocity `v` is an exponentially decaying sum of past gradients. When gradients keep pointing the same way, the velocity builds and steps get larger. When they oscillate, successive terms cancel. It behaves like a ball rolling downhill: it accelerates on consistent slopes and resists zig-zagging.
 
-**Adam** ([Kingma and Ba, 2015](https://arxiv.org/abs/1412.6980)) adapts the learning rate for each weight individually. It maintains running estimates of the first moment (mean) and second moment (uncentered variance) of the gradient, with bias correction for the early steps. Each weight's step is divided by the running size of its recent gradients, so weights with consistently large gradients take smaller relative steps and weights with consistently small gradients take larger ones. Weights whose gradients are noisy (flipping sign) take small steps, because the first-moment average cancels out while the second moment stays large. Adam is the default optimizer for most modern deep learning.
+**Adam** ([Kingma and Ba, 2015](https://arxiv.org/abs/1412.6980)) adapts the step size for each weight. It keeps running estimates of the first moment (mean) and second moment (uncentered variance) of each gradient, with bias correction for the early steps, and divides the first by the square root of the second. Weights with consistently large gradients take smaller relative steps and weights with consistently small gradients take larger ones. Weights whose gradients keep flipping sign take small steps, because the first-moment average cancels while the second moment stays large. Adam and its variants are the default optimizers for most deep learning.
 
-<svg viewBox="0 0 480 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loss landscape shown as 2D contour plot with four optimizer paths: vanilla gradient descent (slow straight), SGD (noisy zigzag), momentum (smooth curve), and Adam (efficient diagonal path). Each optimizer animated as a moving dot following its characteristic trajectory to the minimum." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
-  <title>Loss landscape with optimizer paths: vanilla GD, SGD, momentum, and Adam converging toward the minimum</title>
+<svg viewBox="0 0 480 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Loss landscape shown as 2D contour plot with four optimizer paths: batch gradient descent (slow straight), SGD (noisy zigzag), momentum (smooth curve), and Adam (efficient diagonal path). Each optimizer animated as a moving dot following its characteristic trajectory to the minimum." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
+  <title>Loss landscape with optimizer paths: batch GD, SGD, momentum, and Adam converging toward the minimum</title>
   <rect width="480" height="230" rx="8" fill="#181818"/>
   <text x="240" y="16" text-anchor="middle" fill="#999" font-family="monospace" font-size="10">loss landscape + optimizer paths</text>
   <!-- contour lines (concentric ellipses around minimum) -->
@@ -611,47 +600,47 @@ The velocity `v` accumulates a running average of past gradients. When gradients
     <animateMotion path="M200,55 L240,80 L275,110 L295,135 L305,145 L310,150" dur="6s" repeatCount="indefinite" calcMode="linear"/>
   </circle>
   <!-- Legend -->
-  <text x="50" y="140" fill="#888" font-family="monospace" font-size="8">vanilla GD</text>
+  <text x="50" y="140" fill="#888" font-family="monospace" font-size="8">batch GD</text>
   <text x="50" y="155" fill="#ef4444" font-family="monospace" font-size="8">SGD (noisy)</text>
   <text x="50" y="170" fill="#22d3ee" font-family="monospace" font-size="8">momentum</text>
   <text x="50" y="185" fill="#4ade80" font-family="monospace" font-size="8">Adam</text>
 </svg>
 
-*Figure 5: A loss landscape with four optimizer paths. Vanilla gradient descent (gray) takes slow, steady steps. SGD (red, dashed) is noisy, zig-zagging toward the minimum. Momentum (cyan) follows a smooth curve with slight overshoot, then corrects. Adam (green) takes the most efficient path by adapting its learning rate per weight.*
+*Figure 5: An illustrative loss landscape with four optimizer paths. Batch gradient descent (gray) takes slow, steady steps. SGD (red, dashed) zig-zags toward the minimum. Momentum (cyan) follows a smooth curve, overshoots slightly and corrects. Adam (green) adapts its step size per weight.*
 
 ## The Vanishing Gradient Problem
 
-Backpropagation solved the credit assignment problem. But it introduced a new one.
+Backpropagation solved credit assignment and exposed a new problem.
 
-The chain rule multiplies local derivatives along the path from output to input. With sigmoid activations, each local derivative is `sigmoid'(z) = sigmoid(z) * (1 - sigmoid(z))`, which has a maximum value of 0.25 at `z = 0`. In a 10-layer network, the gradient at the first layer passes through 10 sigmoid derivatives:
+The chain rule multiplies local derivatives along the path from output to input. Each sigmoid contributes a factor of `sigmoid'(z)`, which is at most 0.25. In a 10-layer network, the gradient reaching the first layer has passed through 10 of them:
 
-```
+```text
 0.25 * 0.25 * 0.25 * ... (10 times) = 0.25^10 = 0.00000095
 ```
 
-The gradient vanishes. The first layers receive a gradient that is a millionth of the original signal. They barely learn. This is why deep networks with sigmoid activations were so hard to train, even after backpropagation was discovered.
+Leaving the weights aside, the first layers receive at most a millionth of the original signal. They barely learn. This is why deep sigmoid networks were so hard to train even after backpropagation was known.
 
-The opposite problem also exists: if weights are large, the chain of multiplications can grow exponentially. This is the exploding gradient problem. Gradients become enormous, weight updates become wild, and training diverges.
+The weights are part of the same product. If they are large, the product can grow exponentially instead: the exploding gradient problem. Updates become huge and training diverges.
 
-ReLU largely solved the vanishing gradient problem. For positive inputs, `relu'(z) = 1`. The gradient passes through without shrinking. A 10-layer network with ReLU activations and positive pre-activations has a gradient multiplier of `1^10 = 1`. No vanishing. The cost is dead neurons: if a neuron's pre-activation goes negative, its gradient is zero and it stops learning entirely.
+ReLU removes the activation's share of the shrinkage. For positive inputs `relu'(z) = 1`, so a path through 10 active ReLU units has an activation multiplier of `1^10 = 1`. The cost is the dead neurons described above.
 
 ### Weight Initialization
 
-The other piece of the puzzle: how weights are initialized matters enormously for gradient flow. If initial weights are too large, activations saturate and gradients vanish (sigmoid) or explode. Too small, and signals die before reaching deeper layers.
+Initialization matters as much for gradient flow. If the initial weights are too large, sigmoid activations saturate and gradients vanish, or the signal explodes. Too small, and the signal dies before it reaches the deeper layers.
 
-[Xavier/Glorot initialization (2010)](https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf) sets weights to maintain variance across layers with sigmoid or tanh activations:
+[Xavier (Glorot) initialization (2010)](https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf) sets the weight variance to keep signal variance steady across layers with tanh or sigmoid activations:
 
-```
+```text
 w ~ Normal(mean=0, std=sqrt(2 / (n_in + n_out)))
 ```
 
-[He initialization (2015)](https://arxiv.org/abs/1502.01852) adjusts for ReLU, which zeros out half the distribution:
+[He initialization (2015)](https://arxiv.org/abs/1502.01852) adjusts for ReLU, which zeros out half its inputs:
 
-```
+```text
 w ~ Normal(mean=0, std=sqrt(2 / n_in))
 ```
 
-Both strategies keep the variance of activations and gradients roughly constant as signals pass through the network. Without them, deep networks fail to train. With them, networks of 10, 50, or 100 layers become feasible.
+Both keep the variance of activations and gradients roughly constant from layer to layer. With them, networks tens of layers deep became trainable from scratch. Going to a hundred layers and beyond also took normalization layers and residual connections.
 
 <svg viewBox="0 0 480 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vanishing gradient visualization showing a 5-layer deep network where the gradient magnitude shrinks exponentially from the output (large red bar) to the first hidden layer (tiny red bar), illustrating why early layers learn slowly with sigmoid activations." style="max-width:520px;width:100%;height:auto;display:block;margin:1.5em auto;">
   <title>Vanishing gradient: gradient magnitude shrinks exponentially from output to first layer in a sigmoid network</title>
@@ -704,7 +693,7 @@ Both strategies keep the variance of activations and gradients roughly constant 
   <text x="380" y="38" fill="#999" font-family="monospace" font-size="7" text-anchor="middle">learns well</text>
 </svg>
 
-*Figure 6: The vanishing gradient in a 5-layer sigmoid network. The gradient at the output is 1.0. After passing through each sigmoid derivative (max 0.25), it shrinks by at least 4x per layer. By layer 1, the gradient is 0.004, essentially zero. The first layers barely learn. ReLU fixes this: its derivative is 1 for positive inputs, so gradients pass through without shrinking.*
+*Figure 6: The vanishing gradient in a 5-layer sigmoid network. The gradient is 1.0 at the output and shrinks by at least 4x at each sigmoid (maximum derivative 0.25). By layer 1 it is at most 0.004.*
 
 ## Perceptron vs. MLP + Backpropagation
 
@@ -713,14 +702,14 @@ Both strategies keep the variance of activations and gradients roughly constant 
 | Activation | Step function (binary) | Sigmoid, ReLU (continuous) |
 | Learning rule | `w += eta * (t-y) * x` | `w -= eta * dL/dw` (chain rule) |
 | Layers trainable | Output only | All layers |
-| Decision boundary | Single hyperplane | Arbitrary nonlinear |
+| Decision boundary | Single hyperplane | Nonlinear |
 | Loss function | None (discrete error) | Cross-entropy, MSE |
-| Credit assignment | Impossible for hidden layers | Solved by chain rule |
-| XOR | Cannot learn | Learns automatically |
+| Credit assignment | No rule for hidden layers | Chain rule |
+| XOR | Cannot learn | Learns from data |
 
 ## Backpropagation in Code
 
-The code follows the same progression from the previous posts. `neuron()` became `perceptron()` became `learn()` and `train()`. Now I replace the step function with sigmoid, replace the perceptron update rule with backpropagation, and the MLP learns from data.
+The code continues from the previous articles, where `neuron()` became `perceptron()`, then `learn()` and `train()`. Here the step function becomes sigmoid and the perceptron update becomes backpropagation.
 
 ```python
 import math
@@ -783,7 +772,7 @@ def train_mlp(data, targets, sizes, eta=2.0, epochs=2000):
     return weights, biases
 ```
 
-Training on XOR:
+Weights start from Xavier initialization and are updated after every example (SGD with a batch of one). Training on XOR:
 
 ```python
 data = [[0,0], [0,1], [1,0], [1,1]]
@@ -791,7 +780,7 @@ targets = [0, 1, 1, 0]
 weights, biases = train_mlp(data, targets, sizes=[2, 2, 1])
 ```
 
-```
+```text
 Epoch    1  loss: 1.1687
 Epoch  500  loss: 0.0085
 Epoch 1000  loss: 0.0018
@@ -805,23 +794,19 @@ for x, t in zip(data, targets):
     print(f"  {x} -> {y:.4f}  (target: {t})")
 ```
 
-```
+```text
   [0, 0] -> 0.0006  (target: 0)
   [0, 1] -> 0.9994  (target: 1)
   [1, 0] -> 0.9994  (target: 1)
   [1, 1] -> 0.0010  (target: 0)
 ```
 
-XOR solved. Not hand-wired. Learned from data. The loss drops from 1.17 to 0.0007. The outputs are within a fraction of a percent of the targets. Compare this to the perceptron post, where `train()` ran for 1000 epochs on XOR and never converged, oscillating forever because a single hyperplane cannot separate the classes.
+XOR is learned from data, not hand-wired. The loss drops from 1.17 to 0.0007 and the outputs are within about 0.001 of the targets. In the perceptron article, `train()` ran for 1000 epochs on XOR and never converged, because a single hyperplane cannot separate the classes.
 
-The difference is three functions: `sigmoid()` provides the smooth activation that makes calculus possible, `backward()` uses the chain rule to compute gradients for every weight in every layer, and `train_mlp()` uses those gradients to update all weights simultaneously. The credit assignment problem, the problem that killed Rosenblatt's research and froze neural networks for fifteen years, reduces to the chain rule applied to a composition of differentiable functions.
+The seed matters here. Two hidden neurons are the minimum that can represent XOR, and from many other starting points this network stalls short of a solution. Widening the hidden layer (`sizes=[2, 4, 1]`) makes training far more reliable.
 
-## Key Takeaways
+The difference from the perceptron is three functions. `sigmoid()` provides the smooth activation that makes calculus possible, `backward()` uses the chain rule to compute a gradient for every weight in every layer, and `train_mlp()` applies those gradients. Credit assignment reduces to the chain rule applied to a composition of differentiable functions.
 
-I started where the perceptron post left off: a multi-layer architecture that could represent XOR but could not learn it. The gap was the credit assignment problem. Hidden neurons have no targets, so the perceptron learning rule cannot update their weights.
+## What Is Still Missing
 
-The solution required three changes. First, replace the step function with sigmoid, a smooth activation whose derivative exists everywhere and can be computed from its own output. Second, define cross-entropy as the loss function, giving a continuous, gradient-friendly measure of error that does not saturate when combined with sigmoid. Third, apply the chain rule to propagate the error backward through every layer. The transposed weight matrix `W2^T` distributes blame from the output to hidden neurons in proportion to their connection strength. The activation derivative gates the signal. The result is a gradient for every weight in every layer.
-
-Backpropagation came with its own challenges. Sigmoid's maximum derivative of 0.25 causes gradients to vanish exponentially in deep networks. ReLU fixed that with a constant derivative of 1 for positive inputs. Xavier and He initialization kept gradients flowing through many layers. Adam adapted learning rates per parameter. Each fix enabled deeper networks, which enabled more powerful representations.
-
-The progression so far: McCulloch-Pitts gave us a neuron that computes but cannot learn. Rosenblatt's perceptron added learning but was limited to linear boundaries. Backpropagation solved the credit assignment problem and enabled multi-layer networks to learn arbitrary nonlinear functions. But there is a missing capability. These networks process fixed-size inputs. Every example has to be the same shape: a vector of numbers with a predetermined length. Real-world data, language especially, does not work that way. A sentence can be three words or three hundred. The order matters. The meaning of a word depends on which words came before it. How do you handle sequences? That question drives the next post.
+These networks take fixed-size inputs: every example is a vector of predetermined length. Language does not work that way. A sentence can be three words or three hundred, the order matters, and the meaning of a word depends on the words around it. Handling sequences is the subject of [the attention article](/writing/attention-the-mechanism-that-changed-everything/).
