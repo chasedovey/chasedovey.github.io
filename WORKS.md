@@ -17,12 +17,22 @@ The site does not host works. Each type is published on the platform built for i
 
 | Type | The site reads | Appears |
 |---|---|---|
-| Article | The Substack feed | Automatically |
+| Article | The `works` list in `src/site.ts` | When you add a line (see below) |
 | Video | The YouTube channel feed | Automatically, once the channel ID is set |
 | Audio | The podcast feed | Automatically, once the feed address is set |
 | Repo | GitHub repos tagged `showcase`; public Hugging Face models, datasets and spaces | Automatically |
 | Paper | The `works` list in `src/site.ts` | When you add a line |
 | Book | The `works` list in `src/site.ts` | When you add a line |
+
+### Why articles are added by hand
+
+The build does ask Substack for your feed, but Substack refuses requests that come from GitHub's build servers, so that source never succeeds there. Until that changes, add one line per article to the `works` list:
+
+```ts
+{ type: 'Article', date: '2027-01-15', title: 'The title', href: 'https://cdovey.substack.com/p/the-post' },
+```
+
+If Substack ever allows the request, articles will start appearing on their own and the hand-added lines are merged with them, so nothing shows twice.
 
 Anything published on someone else's platform (a guest podcast, a talk on an event's channel, an article on another site) is also added by hand to the `works` list.
 

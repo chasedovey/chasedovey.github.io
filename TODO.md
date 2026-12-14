@@ -19,7 +19,8 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] YouTube and Google Scholar links (`links`)
 - [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
-- [ ] Import the 19 cdovey.dev essays into Substack with their original dates, then delete their lines from `works`.
+- [ ] Import the 19 cdovey.dev essays into Substack with their original dates, then update their links in `works`.
+- [ ] Articles are not automatic: Substack refuses requests from GitHub's build servers. Add one line to `works` per new article (see WORKS.md).
 - [ ] Tag repos on GitHub with `showcase` (and `featured`), and give each a description. Then delete the hand-added Repo lines from `works`.
 - [ ] YouTube channel ID and podcast feed address (`sources`).
 

@@ -56,7 +56,7 @@ export const experience = [
 
 // Where the site looks for works each time it builds. Leave a value empty to skip that source.
 export const sources = {
-  substackFeed: 'https://cdovey.substack.com/feed', // Article
+  substackFeed: 'https://cdovey.substack.com/feed', // Article. Substack refuses GitHub's build servers, so add articles to `works` by hand.
   youtubeChannelId: '', // Video. PLACEHOLDER: the channel ID that starts with "UC".
   podcastFeed: '', // Audio. PLACEHOLDER: the show's RSS feed address.
   githubOwners: ['chasedovey', 'averagejoeslab', 'HarnessGateway'], // Repo
@@ -105,7 +105,7 @@ export const works = [
   { type: 'Repo', title: 'perceptron', text: 'Rosenblatt’s 1958 perceptron, rebuilt', href: 'https://github.com/averagejoeslab/perceptron' },
   { type: 'Repo', title: 'digital-perceptron', text: 'The perceptron experiment in the browser', href: 'https://github.com/averagejoeslab/digital-perceptron' },
 
-  // Article: essays still on cdovey.dev. Import them into Substack, then delete these lines.
+  // Article: essays still on cdovey.dev. Import them into Substack, then point these links at the new posts.
   essay('2026-06-07', 'Evaluation Harnesses for Agent Behavior', 'evaluation-harnesses-for-agent-behavior'),
   essay('2026-06-06', 'Building a Red-Team Agent', 'building-a-red-team-agent'),
   essay('2026-06-05', 'Agent Memory Architectures', 'agent-memory-architectures'),
