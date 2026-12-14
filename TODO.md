@@ -19,6 +19,7 @@ Live at `/writing/functional-primitives-of-agency/` and first in the featured wo
 
 - [ ] The older "Harness Engineering" article is now a draft and off the site. It still uses "context" and "model interface"; rewrite it to the five names before publishing it again, or delete it.
 - [ ] Send it through Substack, and post it on X and LinkedIn with a link back.
+- [ ] The essay's share image points at chasedovey.com, so link previews will show it only once the domain is attached.
 
 ## Article review: for Chase to confirm
 

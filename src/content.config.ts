@@ -10,6 +10,7 @@ const writing = defineCollection({
     description: z.string(),
     date: z.coerce.date(),
     draft: z.boolean().default(false),
+    image: z.string().optional(), // picture shown when the article is shared
   }),
 });
 
