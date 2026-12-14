@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Rows from '../components/Rows.astro';
 import SubscribeButton from '../components/SubscribeButton.astro';
+import Icon from '../components/Icon.astro';
 import { site, links, experience } from '../site';
 import { getWorks, featuredWorks, media, when } from '../works';
 
@@ -31,10 +32,14 @@ const groups = media.map((m) => {
 
       <ul class="chips">
         {links.map((l) => (
-          <li>{l.href ? <a href={l.href} rel="me">{l.label}</a> : <span class="pending" title={l.todo}>{l.label}</span>}</li>
+          <li>{l.href
+            ? <a href={l.href} rel="me"><Icon name={l.label} />{l.label}</a>
+            : <span class="pending" title={l.todo}><Icon name={l.label} />{l.label}</span>}</li>
         ))}
-        <li><a href={`mailto:${site.email}`}>Email</a></li>
-        <li>{site.resume ? <a href={site.resume}>Résumé</a> : <span class="pending" title="add the résumé PDF">Résumé</span>}</li>
+        <li><a href={`mailto:${site.email}`}><Icon name="Email" />Email</a></li>
+        <li>{site.resume
+          ? <a href={site.resume}><Icon name="Résumé" />Résumé</a>
+          : <span class="pending" title="add the résumé PDF"><Icon name="Résumé" />Résumé</span>}</li>
       </ul>
     </div>
 
@@ -65,6 +70,7 @@ const groups = media.map((m) => {
       <div class="sub" id={g.name.toLowerCase()}>
         <h3>{g.name} <span class="count">{g.total}</span></h3>
         <Rows items={g.head} group />
+        {g.name === 'Written' && <p class="more"><a href="/writing/">Browse all writing →</a></p>}
         {g.rest.length > 0 && (
           <details>
             <summary>Show all {g.total}</summary>
@@ -94,7 +100,8 @@ const groups = media.map((m) => {
   .bio p + p { color: var(--muted); }
 
   ul.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 2rem 0 0; padding: 0; }
-  ul.chips li > * { display: inline-block; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s, background 0.15s; }
+  ul.chips li > * { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s, background 0.15s; }
+  ul.chips :global(.icon) { width: 0.9rem; height: 0.9rem; flex: none; }
   ul.chips a:hover { border-color: var(--faint); background: var(--hover); }
   ul.chips .pending { color: var(--faint); border-style: dashed; border-color: var(--faint); background: none; cursor: help; }
 
@@ -108,6 +115,8 @@ const groups = media.map((m) => {
   .title { font-weight: 500; letter-spacing: -0.01em; }
   .desc { color: var(--muted); font-size: 0.875rem; margin-top: 0.15rem; }
 
+  .more { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--muted); }
+  .more a:hover { color: var(--fg); }
   .count { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); margin-left: 0.25rem; }
   details > summary { list-style: none; cursor: pointer; display: inline-block; margin-top: 0.75rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s; }
   details > summary::-webkit-details-marker { display: none; }

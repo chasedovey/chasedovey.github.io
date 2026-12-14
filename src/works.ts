@@ -2,6 +2,7 @@
 // Runs once per build. If a platform cannot be reached, its last saved result is used instead.
 import fs from 'node:fs';
 import path from 'node:path';
+import { getCollection } from 'astro:content';
 import { sources, works as manual, featured, hidden } from './site';
 
 export type WorkType = 'Paper' | 'Book' | 'Article' | 'Audio' | 'Video' | 'Repo';
@@ -38,7 +39,7 @@ const tag = (xml: string, name: string) => decode(xml.match(new RegExp(`<${name}
 const day = (s: string) => { const d = new Date(s); return isNaN(+d) ? undefined : d.toISOString().slice(0, 10); };
 const short = (s: string) => (s && s.length <= 110 ? s : undefined);
 
-// RSS: Substack articles and podcast episodes.
+// RSS: podcast episodes.
 const rss = async (url: string, type: WorkType): Promise<Work[]> =>
   [...(await get(url)).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => ({
     type, title: tag(item, 'title'), href: tag(item, 'link'), date: day(tag(item, 'pubDate')), text: short(tag(item, 'description')),
@@ -73,7 +74,7 @@ const huggingFace = async (): Promise<Work[]> => {
   return out;
 };
 
-const key = (href?: string) => (href ?? '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+const key = (href?: string) => (href ?? '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/^chasedovey\.com/, '').replace(/\/+$/, '');
 const titleKey = (w: Work) => `${w.type}:${w.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
 
 let memo: Promise<Work[]> | undefined;
@@ -82,7 +83,6 @@ export const getWorks = () => (memo ??= load());
 async function load(): Promise<Work[]> {
   const cache: Record<string, Work[]> = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, 'utf8')) : {};
   const jobs: Record<string, (() => Promise<Work[]>) | false> = {
-    substack: !!sources.substackFeed && (() => rss(sources.substackFeed, 'Article')),
     youtube: !!sources.youtubeChannelId && (() => youtube(sources.youtubeChannelId)),
     podcast: !!sources.podcastFeed && (() => rss(sources.podcastFeed, 'Audio')),
     github: sources.githubOwners.length > 0 && github,
@@ -102,9 +102,14 @@ async function load(): Promise<Work[]> {
   }));
   fs.writeFileSync(CACHE, JSON.stringify(Object.fromEntries(Object.entries(cache).sort()), null, 2) + '\n');
 
+  // Articles hosted on this site.
+  const articles: Work[] = (await getCollection('writing', ({ data }) => !data.draft)).map((p) => ({
+    type: 'Article', title: p.data.title, href: `/writing/${p.id}/`, date: p.data.date.toISOString().slice(0, 10),
+  }));
+
   // Merge: a fetched entry wins, and keeps any text or featured flag written by hand for the same work.
   const byKey = new Map<string, Work>();
-  for (const w of [...(manual as Work[]), ...fetched]) {
+  for (const w of [...(manual as Work[]), ...articles, ...fetched]) {
     const k = [...byKey.keys()].find((x) => (w.href && x === key(w.href)) || titleKey(byKey.get(x)!) === titleKey(w)) ?? (key(w.href) || titleKey(w));
     const prev = byKey.get(k);
     byKey.set(k, prev ? { ...prev, ...w, text: prev.text ?? w.text, featured: prev.featured || w.featured } : w);

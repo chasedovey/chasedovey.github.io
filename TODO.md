@@ -19,8 +19,8 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] YouTube and Google Scholar links (`links`)
 - [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
-- [ ] Import the 19 cdovey.dev essays into Substack with their original dates, then update their links in `works`.
-- [ ] Articles are not automatic: Substack refuses requests from GitHub's build servers. Add one line to `works` per new article (see WORKS.md).
+- [ ] Review the 24 imported articles. Five were left out as drafts or announcements: see the list below.
+- [ ] The three articles imported from Medium include images from the original posts; check you have the right to reuse each one.
 - [ ] Tag repos on GitHub with `showcase` (and `featured`), and give each a description. Then delete the hand-added Repo lines from `works`.
 - [ ] YouTube channel ID and podcast feed address (`sources`).
 
@@ -33,7 +33,6 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## Before launch on chasedovey.com
 
-- [ ] Finish the Substack import, so nothing links to cdovey.dev
 - [ ] Add `public/CNAME` containing `chasedovey.com`
 - [ ] Set the custom domain in the repo's Pages settings and verify the domain on the GitHub account
 - [ ] Add GitHub's A records and the `www` CNAME at Namecheap
@@ -42,9 +41,19 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## After launch
 
-- [ ] Redirect cdovey.dev to the matching chasedovey.com pages
+- [ ] Redirect cdovey.dev: each `/blog/<name>/` address goes to `/writing/<name>/` here (the names match)
+- [ ] Take down the Medium posts and the odovey.com and lab blogs once this site is live, so there is one copy of each article
 - [ ] Update every profile link to `https://chasedovey.com`
 
 ## Maintenance
 
 - [ ] Update the action versions in `.github/workflows/deploy.yml` (Node 20 deprecation warning)
+
+## Not imported
+
+Left out on purpose. Say if any should come over.
+
+- Drafts on cdovey.dev: "From Neurons to Transformers", "Red-Teaming Agentic Systems"
+- Drafts on the O'Dovey blog: the seven-part GenAI Adoption Framework series
+- Announcements: "Hello World", "Welcome to the O'Dovey AI Blog", "Welcome to Average Joes Lab"
+- Seven Pluralsight articles: linked from Works, since Pluralsight owns the text

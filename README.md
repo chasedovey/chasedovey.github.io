@@ -14,6 +14,7 @@ npm run dev
 | To change | Edit |
 |---|---|
 | Bio, links, experience | `src/site.ts` |
+| An article | One Markdown file in `src/content/writing/` |
 | Works: sources, featured, hidden, hand-added entries | `src/site.ts`, explained in [WORKS.md](WORKS.md) |
 | Page layout | `src/pages/index.astro` |
 | Colors, fonts, spacing | `src/layouts/Base.astro` |
