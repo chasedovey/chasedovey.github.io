@@ -17,7 +17,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 Live at `/writing/functional-primitives-of-agency/` and first in the featured works.
 
-- [ ] Bring the existing "Harness Engineering" article in line with the five names (it still says "context" and "model interface").
+- [ ] The older "Harness Engineering" article is now a draft and off the site. It still uses "context" and "model interface"; rewrite it to the five names before publishing it again, or delete it.
 - [ ] Send it through Substack, and post it on X and LinkedIn with a link back.
 
 ## Article review: for Chase to confirm

@@ -92,7 +92,6 @@ export const featured: string[] = [
   'https://github.com/averagejoeslab/building-agents',
   'https://github.com/HarnessGateway/harnessgateway',
   'https://caige.org',
-  '/writing/harness-engineering-building-the-body-of-an-ai-agent/',
   '/writing/anatomy-of-an-agent-loop/',
 ];
 

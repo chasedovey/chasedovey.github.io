@@ -2,6 +2,7 @@
 title: "Harness Engineering: Building the Body of an AI Agent"
 description: "An agent is a model inside a harness. What the harness is made of, how to build it one primitive at a time, and what it takes to make it production-ready."
 date: 2026-10-14
+draft: true
 ---
 Most conversations about AI agents start with the model: which is smartest, which is cheapest, which tops this month's leaderboard. The model is only half of an agent, and rarely the half that decides whether the agent works in production.
 
