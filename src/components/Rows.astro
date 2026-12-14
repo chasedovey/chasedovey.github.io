@@ -1,6 +1,6 @@
 ---
 // One list pattern for the whole site: a muted left column, then name and one line.
-interface Item { meta?: string; name: string; text?: string; href?: string; todo?: string }
+interface Item { meta?: string; name: string; text?: string; detail?: string; href?: string; todo?: string }
 interface Props { items: Item[] }
 const { items } = Astro.props;
 ---
@@ -12,6 +12,7 @@ const { items } = Astro.props;
         {item.href ? <a class="name" href={item.href}>{item.name}</a> : <span class="name">{item.name}</span>}
         {item.text && <span class="text"> · {item.text}</span>}
         {item.todo && <span class="todo" title={item.todo}>placeholder</span>}
+        {item.detail && <span class="detail">{item.detail}</span>}
       </span>
     </li>
   ))}

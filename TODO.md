@@ -4,10 +4,12 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## Facts to confirm
 
-- [ ] Microsoft title: left off the site. The old résumé says "Senior Context Developer"; confirm the wording, then add it to `timeline`.
+- [ ] Microsoft title: shown as a placeholder. The old résumé says "Senior Context Developer"; confirm the wording, then add it to `experience`.
 - [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
 - [ ] Draft label ("Researcher, engineer, teacher") and two-line bio.
-- [ ] Built list (HarnessGateway, TinyClaw, nanollama): confirm these are the right three.
+- [ ] Experience rows: titles, years and one-line descriptions are from the old résumé. HarnessGateway's start year (2026) is a guess.
+- [ ] Certifications are from the old résumé; add verification links if you have them.
+- [ ] Built list: HarnessGateway, TinyClaw and nanollama plus the five projects featured on cdovey.dev. Add or remove.
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
@@ -17,7 +19,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] X, YouTube, Hugging Face and Google Scholar links (`links`)
 - [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
-- [ ] Which cdovey.dev posts to bring over, if any
+- [ ] Essays: all 19 are listed and link to cdovey.dev. Move the ones worth keeping into `src/content/writing/` and repoint their links.
 
 ## Stubs to replace as the work lands
 
@@ -28,8 +30,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## Before launch on chasedovey.com
 
-- [ ] Delete `src/content/writing/sample-post.md`
-- [ ] Publish at least one real post
+- [ ] Move the essays over, so nothing links to cdovey.dev
 - [ ] Add `public/CNAME` containing `chasedovey.com`
 - [ ] Set the custom domain in the repo's Pages settings and verify the domain on the GitHub account
 - [ ] Add GitHub's A records and the `www` CNAME at Namecheap

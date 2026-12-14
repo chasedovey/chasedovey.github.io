@@ -2,11 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Rows from '../components/Rows.astro';
 import SubscribeButton from '../components/SubscribeButton.astro';
-import { site, links, runs, career, written, spoken, built } from '../site';
-import { getPosts } from '../posts';
-
-const posts = await getPosts();
-const essays = posts.slice(0, 3).map((p) => ({ meta: 'Essay', name: p.data.title, href: `/writing/${p.id}/` }));
+import { site, links, experience, certifications, volunteer, written, spoken, built } from '../site';
 ---
 <Base>
   <section id="about" class="about">
@@ -33,16 +29,16 @@ const essays = posts.slice(0, 3).map((p) => ({ meta: 'Essay', name: p.data.title
       {site.resume ? <a href={site.resume}>Résumé</a> : <span class="pending" title="add the résumé PDF">Résumé</span>}
     </p>
 
-    <div class="sub"><h3 class="label">Runs</h3><Rows items={runs} /></div>
-    <div class="sub"><h3 class="label">Career</h3><Rows items={career} /></div>
+    <div class="sub"><h3 class="label">Experience</h3><Rows items={experience} /></div>
+    <div class="sub"><h3 class="label">Certifications</h3><Rows items={certifications} /></div>
+    <div class="sub"><h3 class="label">Volunteer</h3><Rows items={volunteer} /></div>
   </section>
 
   <section id="works">
     <h2>Works</h2>
     <div class="sub first">
       <h3 class="label">Written</h3>
-      <Rows items={[...written, ...essays]} />
-      {posts.length > 0 && <p class="more"><a href="/writing/">All writing</a></p>}
+      <Rows items={written} />
     </div>
     <div class="sub"><h3 class="label">Spoken</h3><Rows items={spoken} /></div>
     <div class="sub"><h3 class="label">Built</h3><Rows items={built} /></div>

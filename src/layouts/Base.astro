@@ -146,12 +146,14 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
   ul.rows .meta { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); padding-top: 0.2em; white-space: nowrap; }
   ul.rows .name { font-weight: 500; }
   ul.rows .text { color: var(--muted); }
+  ul.rows .detail { display: block; color: var(--muted); font-size: 0.875rem; }
+  li.is-todo .detail { color: var(--muted); }
   ul.rows a.name { text-decoration: none; }
   ul.rows a.name::after { content: ' \2197'; color: var(--faint); font-size: 0.85em; }
   ul.rows a.name[href^='/']::after { content: ''; }
   ul.rows a.name:hover::after { color: var(--accent); }
   .todo { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); border: 1px dashed var(--faint); border-radius: 3px; padding: 0.05rem 0.35rem; white-space: nowrap; margin-left: 0.4rem; }
-  li.is-todo .name { color: var(--muted); }
+  li.is-todo:not(:has(.detail)) .name { color: var(--muted); }
   @media (max-width: 30rem) {
     ul.rows li { grid-template-columns: 1fr; }
     ul.rows .meta { padding-top: 0; }
