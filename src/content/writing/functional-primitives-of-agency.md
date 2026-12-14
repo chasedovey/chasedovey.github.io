@@ -1,6 +1,6 @@
 ---
 title: "Functional Primitives of Agency"
-description: "A proposal for comparing agents: five functions every agent performs, from a thermostat to a coding agent. What differs is how each one is built."
+description: "An essay proposing five functional primitives that every agent shares, as common terms for comparing agents and their harnesses."
 date: 2026-12-14
 image: /writing/functional-primitives-of-agency/share.png
 ---

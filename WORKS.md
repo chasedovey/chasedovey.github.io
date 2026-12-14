@@ -27,7 +27,7 @@ Articles are published on this site first. Every other type is hosted on the pla
 ### Publishing an article
 
 1. Add a Markdown file to `src/content/writing/`. The file name becomes the address: `five-primitives.md` is published at `/writing/five-primitives/`.
-2. Start it with a title, a one-sentence description and a date. The description is not shown on the article itself; it appears on the Writing page, in search results and in link previews:
+2. Start it with a title, a one-sentence description and a date. The description is shown under the title, on the Writing page, in search results and in link previews. Write it as a plain statement of what the piece is, not as a pitch:
 
    ```md
    ---
