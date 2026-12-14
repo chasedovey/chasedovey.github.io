@@ -29,9 +29,9 @@ export const links = [
   { label: 'GitHub', href: 'https://github.com/chasedovey' },
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/chasedovey' },
   { label: 'Substack', href: 'https://cdovey.substack.com' },
+  { label: 'Hugging Face', href: 'https://huggingface.co/chasedovey' },
   { label: 'X', href: '', todo: 'confirm handle' },
   { label: 'YouTube', href: '', todo: 'confirm channel' },
-  { label: 'Hugging Face', href: '', todo: 'add profile URL' },
   { label: 'Google Scholar', href: '', todo: 'add profile URL' },
 ];
 
