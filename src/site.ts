@@ -6,14 +6,10 @@ export const site = {
   name: 'Chase Dovey',
   url: 'https://chasedovey.com',
   email: 'mail@chasedovey.com',
-  description: 'Chase Dovey: researcher, engineer and teacher. His work, written, spoken and built.',
+  description: 'Chase Dovey: engineer and teacher, researching how AI agents are built and secured. Experience, writing and works.',
 
-  // DRAFT label and bio. Only claims a visitor can check.
-  label: 'Researcher, engineer, teacher',
-  bio: [
-    'I take new technology apart, build with it, and teach what I learn.',
-    'I work on AI agents: how they are built, how they fail, and how to make them safe to run. Based in Houston, Texas.',
-  ],
+  // DRAFT headline: one line under the name.
+  headline: 'Engineer and teacher, researching how AI agents are built and secured.',
 
   headshot: '/chase-dovey.jpg',
 

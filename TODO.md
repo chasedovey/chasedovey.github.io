@@ -5,7 +5,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 ## Facts to confirm
 
 - [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
-- [ ] Draft label ("Researcher, engineer, teacher") and two-line bio.
+- [ ] Draft headline under your name.
 - [ ] HarnessGateway's start year (2026) is a guess.
 - [ ] CBTS line says "Built and led professional services"; confirm that wording is accurate.
 - [ ] Update the résumé PDF, LinkedIn and cdovey.dev to match the titles and lines now on the site.
