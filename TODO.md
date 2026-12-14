@@ -6,7 +6,9 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 - [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
 - [ ] Draft label ("Researcher, engineer, teacher") and two-line bio.
-- [ ] Experience rows: titles, years and one-line descriptions are from the old résumé. HarnessGateway's start year (2026) is a guess.
+- [ ] HarnessGateway's start year (2026) is a guess.
+- [ ] CBTS line says "Built and led professional services"; confirm that wording is accurate.
+- [ ] Update the résumé PDF, LinkedIn and cdovey.dev to match the titles and lines now on the site.
 - [ ] Certifications are from the old résumé; add verification links if you have them.
 - [ ] Built list: HarnessGateway, TinyClaw and nanollama plus the five projects featured on cdovey.dev. Add or remove.
 - [ ] Services name shown as "O'Dovey".

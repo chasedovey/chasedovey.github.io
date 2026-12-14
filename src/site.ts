@@ -38,15 +38,16 @@ export const links = [
 // ABOUT: the résumé.
 // Sources: the public résumé on cdovey.dev. Figures with no public source are left out.
 
+// Format: title (bold), organization, one line. Wording agreed with Chase line by line.
 export const experience = [
-  { meta: '2026–', name: 'HarnessGateway', text: 'Founder', detail: 'Infrastructure for running AI agent harnesses.', href: 'https://github.com/HarnessGateway' },
-  { meta: '2025–', name: 'HiddenLayer', text: 'Forward Deployed AI Architect', detail: 'Securing and red teaming agentic AI systems for enterprise customers.' },
-  { meta: '2025–', name: 'AverageJoesLab', text: 'Founder, Chief Research Scientist', detail: 'An open research lab where anyone can contribute.', href: 'https://averagejoeslab.com' },
-  { meta: '2025–', name: 'O’Dovey', text: 'Founder', detail: 'Professional services: consulting, training and implementation.', href: 'https://odovey.com' },
-  { meta: '2024–25', name: 'Microsoft', text: 'Senior Context Developer', detail: 'Azure Container Registry content, and agentic authoring and evaluation tools.' },
-  { meta: '2021–24', name: 'CBTS', text: 'Principal Cloud Architect', detail: 'Cloud and AI architecture for enterprise migrations on Azure and AWS.' },
-  { meta: '2019–24', name: 'Linux Academy, A Cloud Guru, Pluralsight', text: 'Training Architect, Azure', detail: 'Wrote nine Azure certification courses and their hands-on labs.' },
-  { meta: '2018–19', name: 'Endurance International Group', text: 'Jr. Systems Administrator', detail: 'Operations for shared, VPS and dedicated hosting.' },
+  { meta: '2026–', name: 'Founder', text: 'HarnessGateway', detail: 'Build the gateway that runs any agent harness behind one API, sandboxed by default.', href: 'https://github.com/HarnessGateway' },
+  { meta: '2025–', name: 'Forward Deployed AI Architect/Engineer', text: 'HiddenLayer', detail: 'Embed within enterprise customers to secure their agents from model supply chain to runtime.' },
+  { meta: '2025–', name: 'Founder & Researcher', text: 'AverageJoesLab', detail: 'Research AI with a focus on cognitive architectures for agent harnesses.', href: 'https://averagejoeslab.com' },
+  { meta: '2025–', name: 'Founder & Forward Deployed Engineer', text: 'O’Dovey', detail: 'Build and deploy agents for organizations, train their teams to run them, and develop in-house FDE talent.', href: 'https://odovey.com' },
+  { meta: '2024–25', name: 'Senior Context Developer', text: 'Microsoft', detail: 'Built agentic authoring and evaluation systems for Microsoft Learn and Azure Copilot.' },
+  { meta: '2021–24', name: 'Principal Cloud Architect', text: 'CBTS', detail: 'Built and led professional services delivering cloud and AI solutions to enterprise customers.' },
+  { meta: '2019–24', name: 'Training Architect', text: 'Linux Academy, A Cloud Guru, Pluralsight', detail: 'Created the flagship Azure certification curriculum, spanning courses, hands-on labs, and exam preparation, across three platforms and two acquisitions.' },
+  { meta: '2018–19', name: 'Jr. Systems Administrator', text: 'Endurance International Group', detail: 'Kept hosting infrastructure running around the clock.' },
 ];
 
 export const certifications = [
@@ -56,7 +57,7 @@ export const certifications = [
 ];
 
 export const volunteer = [
-  { meta: '2025–', name: 'The Awty International School', text: 'Robotics Mentor', detail: 'FIRST Robotics Competition.' },
+  { meta: '2025–', name: 'Robotics Mentor', text: 'The Awty International School', detail: 'Mentor students in programming and electrical engineering for the FIRST Robotics Competition.' },
 ];
 
 // WORKS: everything written, spoken and built.
