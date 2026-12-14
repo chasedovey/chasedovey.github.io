@@ -105,20 +105,26 @@ It is the function that makes the others into a cycle. It is also where an agent
 
 In an AI agent, decision making is performed chiefly by a language model. What surrounds the model is the harness. The harness handles input, assembles the context the model is shown, handles the model's output, and controls the flow from one cycle to the next.
 
-The formula that became popular in early 2026 is Agent = Model + Harness. The people who write it generally also say that the harness wraps the model, so my disagreement is not with what they mean. It is with the notation, because the notation is what gets repeated, and the plus sign suggests three things that I think are wrong.
+The usual formula is Agent = Model + Harness. It was stated that way in [a LangChain post from March 2026](https://www.langchain.com/blog/the-anatomy-of-an-agent-harness), alongside the line "If you're not the model, you're the harness," and it has been taken up since, including in research. The same post says that a model needs machinery that wraps it, so my disagreement is not with what its author means. It is with the notation, because the notation is what gets repeated. The plus sign suggests three things. Two of them I think are wrong, and the third is an open question that the formula should not settle by default.
 
 <div class="figure"><svg class="fp" role="img" aria-label="Two ways to draw an AI agent. Model plus harness: two boxes side by side, each touching the environment. Harness of model: the model sits inside the harness, and only the harness touches the environment." viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:720px"><defs><marker id="fp-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="ttl" x="180" y="34" text-anchor="middle">Model + Harness</text><text class="lab" x="180" y="54" text-anchor="middle">two peers, side by side</text><rect class="key" x="50" y="84" width="110" height="70" rx="10"/><text x="105" y="123.5" text-anchor="middle">Model</text><text x="180" y="124" text-anchor="middle" style="font-size:18px">+</text><rect class="box" x="200" y="84" width="110" height="70" rx="10"/><text x="255" y="123.5" text-anchor="middle">Harness</text><rect class="env" x="30" y="214" width="300" height="50" rx="12"/><text class="lab" x="180" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M105,158 L105,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="a" d="M255,158 L255,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="wrap" d="M360,20 L360,270"/><text class="ttl" x="540" y="34" text-anchor="middle">Harness(Model)</text><text class="lab" x="540" y="54" text-anchor="middle">one inside the other</text><rect class="box" x="420" y="72" width="240" height="96" rx="12"/><text x="436" y="93">Harness</text><rect class="key" x="485" y="102" width="110" height="50" rx="10"/><text x="540" y="131.5" text-anchor="middle">Model</text><rect class="env" x="390" y="214" width="300" height="50" rx="12"/><text class="lab" x="540" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M540,172 L540,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/></svg></div>
 
 **It suggests the parts sit side by side.** They do not. The model never touches the environment. Everything it receives was captured and assembled by the harness, and everything it produces is carried out, or not carried out, by the harness. The disclosure paper puts this formally: the model has no direct access to the state of the world, only to the projection of it that the harness chooses to expose. The model is inside. The relation is containment.
 
-**It suggests the contributions add.** If they added, a better model would improve every harness by about the same amount, and a better harness would improve every model by about the same amount. The evidence on this is early and mixed, and I want to state it fairly.
+**It suggests the contributions add.** If they added, a better model would improve every harness by about the same amount, and a better harness would improve every model by about the same amount. Whether that is true is an empirical question, and the evidence is divided. I want to state it fairly.
+
+For addition:
+
+- One study fitted a statistical model to leaderboard results from four coding benchmarks, giving each model one ability score and each harness another, and simply summing them. It predicted task outcomes about as well as a version with a separate score for every pairing. Its authors conclude that agent ability decomposes additively into independent model and harness abilities, with no interaction terms. They add two cautions: most harnesses in their data appeared only once, and the independence may stop holding as models are trained alongside particular harnesses.
+- A controlled comparison of vendor harnesses with a neutral one, on two frontier models, could not resolve any difference in tasks solved, and found no interaction between model and harness. In a later look at its own data, it found the harness effect depended on the kind of task.
+
+For interaction:
 
 - One study ran three models in three harnesses on a hundred coding tasks. A different model came first in each harness, and scores varied more across harnesses than across models. The margins were small and no significance tests were reported.
-- A second, on banking conduct rules, found that the harness changed one model's compliance by more than eleven points and another's not at all. Its test for an interaction between model and harness fell just short of significance, and its author calls the result suggestive.
-- A third found very large differences between harnesses for small local models, from single runs, with a harness its authors wrote among those compared.
-- A fourth compared vendor harnesses with a neutral one on two frontier models and could not resolve any difference in tasks solved. In a later look at its own data, it found the harness effect depended on the kind of task.
+- A study on banking conduct rules found that the harness changed one model's compliance by more than eleven points and another's not at all. Its test for an interaction fell just short of significance, and its author calls the result suggestive.
+- A study of small local models found very large differences between harnesses, from single runs, with a harness its authors wrote among those compared.
 
-I read this as favouring interaction over simple addition, with the effect largest where models are weakest. It is not settled, and it is the part of this proposal most exposed to future evidence.
+So the question is open. The summing model works on a scale of odds, not of tasks solved, and it rests on observational data. The experiments that point to interaction are small. My own expectation is that the two interact most where models are weakest, but I hold that loosely, and the rest of this proposal does not depend on it.
 
 **It suggests the parts are peers.** They are not the same kind of thing. The harness is a structure with a place in it for a decision maker. The model is what fills that place.
 
@@ -128,7 +134,7 @@ Two qualifications keep this honest.
 
 First, the model is not the only thing in an AI agent that decides. A harness can settle some matters by rule, and it can contain smaller models of its own, such as one that approves or blocks an action. How much of the deciding is given to the main model is itself a design choice. This does not disturb the five functions. Decision making is a function, and it can be carried out by more than one mechanism in the same agent.
 
-Second, real harnesses are often tuned to particular models, with different prompts and tools for each. So swapping the model is not always clean in practice. I take that as further evidence that the two are not independent.
+Second, real harnesses are often tuned to particular models, with different prompts and tools for each. So swapping the model is not always clean in practice.
 
 The notation also generalises. A thermostat's housing, sensor, and relay are a harness around a comparator. A body is a harness around a nervous system. In each case the other functions surround decision making, and the agent is what you get when the surrounding structure is applied to something that decides.
 
@@ -275,7 +281,7 @@ The fuller taxonomies contain things the five do not name, and I do not want to 
 ## What I am proposing we do
 
 - **Describe agents by these five.** When an agent or a harness is presented, say how it implements each function. Comparisons between systems then line up part against part. A disclosure format such as the Harness Card could be organised this way.
-- **Write the composition as Harness(Model).** It states that the harness contains the model, that the model is replaceable, and that the result belongs to the pair.
+- **Write the composition as Harness(Model).** It states that the harness contains the model and that the model is replaceable, and it leaves open how their effects combine.
 - **Report results for the pair.** State the harness in its parts alongside the model, and the kind of task. A score for a model alone is a score for an unnamed harness.
 - **Vary one function at a time.** To learn why one agent beats another, hold four functions fixed and change one. Without shared names for the parts, that experiment cannot be described.
 - **Locate failures in a function.** The fact never arrived. It arrived and was not shown to the model. It was shown and the choice was wrong. The choice was right and the action failed. Or the cycle stopped at the wrong time. Each is a different fault with a different fix.
@@ -306,8 +312,10 @@ The proposal fails if any part of the argument fails.
 - **Necessity:** a system that is plainly an agent and lacks one of the five.
 - **Distinctness:** two of the five that never come apart in any agent, so that they are really one function.
 - **Sufficiency:** a part of some agent that is required for its agency and has no home in the five.
-- **Composition:** evidence that model and harness contribute independently, so that their effects simply add.
+- **Composition:** evidence that the model is not contained by the harness, or that the two are parts of the same kind.
 
-I have looked for the first three and not found them. On the fourth the evidence is mixed, as set out above, and at least one line of work is reported to model an agent's ability as separate model and harness components. That is where I would look first to prove this wrong.
+I have looked for each and not found it.
+
+One question I have deliberately left open is whether model and harness effects add or interact. If they turn out to add, the notation still stands, because it rests on containment. But I would then have to give up the expectation, stated above, that the two interact.
 
 I am publishing the proposal so that others can look harder.

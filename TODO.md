@@ -19,8 +19,7 @@ Live at `/writing/functional-primitives-of-agency/` and first in the featured wo
 
 - [ ] The older "Harness Engineering" article is now a draft and off the site. It still uses "context" and "model interface"; rewrite it to the five names before publishing it again, or delete it.
 - [ ] Send it through Substack, and post it on X and LinkedIn with a link back.
-- [ ] The essay's claims about seven papers were checked against their full text. One further paper, Ge et al. (arXiv 2604.00594), is mentioned only as "reported to" model ability as separate model and harness components; it has not been read. Read it before the paper is written.
-- [ ] Not read directly: the source for "Agent = Model + Harness" becoming popular in early 2026 (attributed by the eleven-harness study to a LangChain engineering series).
+- [ ] The paper should cite each study individually where the essay describes it without naming it (the five in the section on whether contributions add).
 - [ ] The essay's share image points at chasedovey.com, so link previews will show it only once the domain is attached.
 
 ## Article review: for Chase to confirm
