@@ -9,7 +9,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] HarnessGateway's start year (2026) is a guess.
 - [ ] CBTS line says "Built and led professional services"; confirm that wording is accurate.
 - [ ] Update the résumé PDF, LinkedIn and cdovey.dev to match the titles and lines now on the site.
-- [ ] Built list: HarnessGateway, TinyClaw and nanollama plus the five projects featured on cdovey.dev. Add or remove.
+- [ ] Featured works: the six in `featured` are draft picks. Replace with your own.
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
@@ -19,18 +19,20 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] YouTube and Google Scholar links (`links`)
 - [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
-- [ ] Essays: all 19 are listed and link to cdovey.dev. Move the ones worth keeping into `src/content/writing/` and repoint their links.
+- [ ] Import the 19 cdovey.dev essays into Substack with their original dates, then delete their lines from `works`.
+- [ ] Tag repos on GitHub with `showcase` (and `featured`), and give each a description. Then delete the hand-added Repo lines from `works`.
+- [ ] YouTube channel ID and podcast feed address (`sources`).
 
 ## Stubs to replace as the work lands
 
-- [ ] Written: first preprint
-- [ ] Written: first book
-- [ ] Spoken: first talk
-- [ ] Spoken: YouTube channel and videos
+- [ ] Paper: first preprint
+- [ ] Book: first book
+- [ ] Audio: first episode
+- [ ] Video: YouTube channel
 
 ## Before launch on chasedovey.com
 
-- [ ] Move the essays over, so nothing links to cdovey.dev
+- [ ] Finish the Substack import, so nothing links to cdovey.dev
 - [ ] Add `public/CNAME` containing `chasedovey.com`
 - [ ] Set the custom domain in the repo's Pages settings and verify the domain on the GitHub account
 - [ ] Add GitHub's A records and the `www` CNAME at Namecheap

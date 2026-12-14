@@ -2,7 +2,18 @@
 import Base from '../layouts/Base.astro';
 import Rows from '../components/Rows.astro';
 import SubscribeButton from '../components/SubscribeButton.astro';
-import { site, links, experience, written, spoken, built } from '../site';
+import { site, links, experience } from '../site';
+import { getWorks, featuredWorks, media, when } from '../works';
+
+const all = await getWorks();
+const picks = featuredWorks(all);
+const VISIBLE = 6; // rows shown per medium before "Show all"
+const row = (w) => ({ meta: w.type, name: w.title, text: w.text, aside: when(w.date), href: w.href, todo: w.todo });
+const groups = media.map((m) => {
+  // Within a medium, keep the types in their set order; getWorks has already sorted by date.
+  const rows = m.types.flatMap((t) => all.filter((w) => w.type === t)).map(row);
+  return { name: m.name, head: rows.slice(0, VISIBLE), rest: rows.slice(VISIBLE), total: rows.length };
+});
 ---
 <Base>
   <section id="about" class="about">
@@ -32,22 +43,36 @@ import { site, links, experience, written, spoken, built } from '../site';
 
   <section id="works">
     <h2>Works</h2>
-    <div class="sub first"><h3>Written</h3><Rows items={written} group /></div>
-    <div class="sub"><h3>Spoken</h3><Rows items={spoken} group /></div>
-    <div class="sub">
-      <h3>Built</h3>
-      <ul class="cards">
-        {built.map((b) => (
-          <li>
-            <a href={b.href}>
-              <span class="tag">{b.meta}</span>
-              <span class="title">{b.name}</span>
-              <span class="desc">{b.text}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
+
+    {picks.length > 0 && (
+      <div class="sub first">
+        <h3>Featured</h3>
+        <ul class="cards">
+          {picks.map((w) => (
+            <li>
+              <a href={w.href}>
+                <span class="tag">{w.type}</span>
+                <span class="title">{w.title}</span>
+                {w.text && <span class="desc">{w.text}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {groups.map((g) => (
+      <div class="sub" id={g.name.toLowerCase()}>
+        <h3>{g.name} <span class="count">{g.total}</span></h3>
+        <Rows items={g.head} group />
+        {g.rest.length > 0 && (
+          <details>
+            <summary>Show all {g.total}</summary>
+            <Rows items={g.rest} group after={g.head.at(-1)?.meta} />
+          </details>
+        )}
+      </div>
+    ))}
   </section>
 
   <div class="cta">
@@ -82,6 +107,15 @@ import { site, links, experience, written, spoken, built } from '../site';
   .tag { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); margin-bottom: 0.6rem; }
   .title { font-weight: 500; letter-spacing: -0.01em; }
   .desc { color: var(--muted); font-size: 0.875rem; margin-top: 0.15rem; }
+
+  .count { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); margin-left: 0.25rem; }
+  details > summary { list-style: none; cursor: pointer; display: inline-block; margin-top: 0.75rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary:hover { border-color: var(--faint); }
+  /* Once open, the extra rows sit directly under the first ones and the button moves out of the way. */
+  details[open] { display: flex; flex-direction: column; }
+  details[open] > summary { order: 2; align-self: flex-start; font-size: 0; }
+  details[open] > summary::after { content: 'Show fewer'; font-size: 0.8125rem; }
 
   .cta { margin-top: 6rem; padding: 2rem; border: 1px solid var(--line); border-radius: 18px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
   .cta p { margin: 0; font-size: 1.0625rem; letter-spacing: -0.01em; }

@@ -21,7 +21,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={site.substack + '/feed'} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -46,7 +46,6 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
       <span>© {new Date().getFullYear()} {site.name}</span>
       <span class="foot-links">
         {links.filter((l) => l.href).map((l) => <a href={l.href} rel="me">{l.label}</a>)}
-        <a href="/rss.xml">RSS</a>
       </span>
     </footer>
 
@@ -148,7 +147,8 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
   ul.rows .name { font-weight: 500; letter-spacing: -0.01em; }
   ul.rows .text { color: var(--muted); }
   ul.rows .detail { display: block; color: var(--muted); font-size: 0.875rem; margin-top: 0.1rem; }
-  ul.rows .arrow { color: var(--faint); font-size: 0.8rem; opacity: 0; transform: translate(-3px, 3px); transition: opacity 0.15s, transform 0.15s; }
+  ul.rows .aside { font-family: var(--mono); font-size: 0.75rem; color: var(--faint); white-space: nowrap; display: flex; gap: 0.5rem; align-items: baseline; }
+  ul.rows .arrow { font-family: var(--sans); font-size: 0.8rem; opacity: 0; transform: translate(-3px, 3px); transition: opacity 0.15s, transform 0.15s; }
   ul.rows a.row:hover .arrow { opacity: 1; transform: none; }
   li.is-todo .name { color: var(--muted); }
   .todo { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); border: 1px dashed var(--faint); border-radius: 999px; padding: 0.05rem 0.5rem; white-space: nowrap; }

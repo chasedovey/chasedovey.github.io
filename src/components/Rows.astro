@@ -1,16 +1,18 @@
 ---
 // The list pattern for the whole site: a quiet left column, then name, role and an optional detail line.
 // `group` hides a left-column value that repeats the row above, so runs of one type read as a group.
-interface Item { meta?: string; name: string; text?: string; detail?: string; href?: string; todo?: string }
-interface Props { items: Item[]; group?: boolean }
-const { items, group = false } = Astro.props;
+interface Item { meta?: string; name: string; text?: string; detail?: string; aside?: string; href?: string; todo?: string }
+// `after` is the left-column value of the row just before this list, when a list continues another.
+interface Props { items: Item[]; group?: boolean; after?: string }
+const { items, group = false, after } = Astro.props;
 ---
 <ul class="rows">
   {items.map((item, i) => {
-    const repeat = group && i > 0 && items[i - 1].meta === item.meta;
+    const prev = i > 0 ? items[i - 1].meta : after;
+    const repeat = group && prev === item.meta;
     const Tag = item.href ? 'a' : 'div';
     return (
-      <li class:list={{ 'is-todo': item.todo, 'group-start': group && !repeat && i > 0 }}>
+      <li class:list={{ 'is-todo': item.todo, 'group-start': group && !repeat && prev !== undefined }}>
         <Tag class="row" href={item.href}>
           <span class="meta">{repeat ? '' : item.meta}</span>
           <span class="body">
@@ -21,7 +23,7 @@ const { items, group = false } = Astro.props;
             </span>
             {item.detail && <span class="detail">{item.detail}</span>}
           </span>
-          {item.href && <span class="arrow" aria-hidden="true">↗</span>}
+          <span class="aside">{item.aside}{item.href && <span class="arrow" aria-hidden="true">↗</span>}</span>
         </Tag>
       </li>
     );
