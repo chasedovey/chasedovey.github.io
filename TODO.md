@@ -20,7 +20,6 @@ Live at `/writing/functional-primitives-of-agency/` and first in the featured wo
 - [ ] The older "Harness Engineering" article is now a draft and off the site. It still uses "context" and "model interface"; rewrite it to the five names before publishing it again, or delete it.
 - [ ] Send it through Substack, and post it on X and LinkedIn with a link back.
 - [ ] For the paper: source who coined exteroception, proprioception and interoception (usually credited to Charles Sherrington, 1906; not confirmed), and cite cybernetics and the AI textbook properly.
-- [ ] Positions the essay takes that you have not explicitly confirmed: memory belongs to the body; a non-agent is anything missing one of the five; "a world of selves" is presented as a direction, not a finding.
 - [ ] The paper should cite each study individually where the essay describes it without naming it (the five in the section on whether contributions add).
 - [ ] The essay's share image points at chasedovey.com, so link previews will show it only once the domain is attached.
 
