@@ -10,7 +10,6 @@ const writing = defineCollection({
     description: z.string(),
     date: z.coerce.date(),
     draft: z.boolean().default(false),
-    source: z.string().optional(), // where it was first published, if not here
   }),
 });
 
