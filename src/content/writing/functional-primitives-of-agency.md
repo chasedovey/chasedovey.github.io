@@ -21,8 +21,6 @@ That's the deeper problem. You can't compare two ways of building something unti
 
 Two terms first. What a part is for is its **function**. How it's built is its **mechanism**. A heart and a mechanical pump have the same function and different mechanisms, which is why a machine can stand in for your heart during surgery.
 
-And by agency I mean this: a system senses and acts toward a goal, and keeps doing it.
-
 For a system to have agency, it needs five functions.
 
 | Primitive | What it's for |
@@ -43,11 +41,23 @@ Decision making doesn't mean awareness. A thermostat comparing two numbers is de
 
 Control flow isn't decision making. If an agent hits a step limit and gets shut off, the decision was to keep going and control flow said no.
 
-## Why these five
+## Why agency requires these five
 
-**Each one is required.** Take any one away and the system no longer has agency. Without input handling you have a music box. Without context assembly, a doorbell. Without decision making, a pipe. Without output handling, a thermometer. Without control flow, a calculator.
+Start from what an agent is: a system that exists and interacts within an environment, sensing and taking actions in pursuit of a goal.
 
-**They hold across very different systems.** In 1972, Allen Newell and Herbert Simon wrote a thermostat as a handful of if-then rules, as about the simplest thing you could call an agent. Start there and go up.
+Each part of that sentence needs one of the five.
+
+| The definition says | So the system needs |
+|---|---|
+| It senses | **Input handling.** If nothing comes in, it can't respond to its environment. |
+| It pursues a goal | **Context assembly.** What it sensed means nothing until it's put next to the goal and the current state. |
+| It pursues a goal | **Decision making.** There has to be more than one thing it could do, and something that picks the one that serves the goal. |
+| It takes actions | **Output handling.** A decision changes nothing until it's carried out. |
+| It interacts | **Control flow.** A goal isn't reached in one step. The system acts, senses what changed, and goes again, and something has to govern that. |
+
+So the five aren't a list I picked. They're what the definition asks for. Leave one out and part of the definition goes unmet.
+
+They also hold across very different systems. In 1972, Allen Newell and Herbert Simon wrote a thermostat as a handful of if-then rules, as about the simplest thing you could call an agent. Start there and go up.
 
 | Primitive | Thermostat | Plant leaning to light | Person | Coding agent |
 |---|---|---|---|---|
@@ -56,20 +66,6 @@ Control flow isn't decision making. If an agent hits a step limit and gets shut 
 | Decision making | Too cold, or not | Growth hormone shifting sides | Brain | Language model |
 | Output handling | Switch on the furnace | Cells stretching, stem bends | Muscles | Showing text, running a tool |
 | Control flow | Keeps checking | Keeps going until the light is even | Act, see what happened, act again | Go again, hand back, or stop |
-
-**The existing lists fit inside them.** Take the seven subsystems from the study of eleven coding agents.
-
-| Their subsystem | Which primitive it serves |
-|---|---|
-| Agent loop | Control flow |
-| LLM integration | Decision making |
-| Tools and actions | Output handling, with results coming back as input |
-| Memory and context | Context assembly |
-| Safety and permissions | Output handling, under limits |
-| Orchestration | Control flow |
-| Extensibility | None. It's about the harness as a product, not about agency. |
-
-Six of the seven land in the five, and two pairs of them land in the same one. That's what I mean by a level lower. Their list describes how today's harnesses are organized. The five describe what any of that is for. [The four-element paper](https://arxiv.org/abs/2606.10106) maps the same way, and it uses the same take-one-away test I do, on the parts of a harness. [CoALA](https://arxiv.org/abs/2309.02427) organizes language agents around memory, actions, and a decision procedure, and already separates much of this, though it doesn't split deciding from control flow.
 
 ## Mechanisms cause the variance
 
@@ -91,17 +87,33 @@ The usual way to write it is Agent = Model + Harness, from [a LangChain post in 
 
 **Describe agents in the same terms.** Say how a system does each of the five. Two agents then line up part against part, and a score gets reported for the pair.
 
+It works on the lists that already exist, too. Take the seven subsystems from the study of eleven coding agents.
+
+| Their subsystem | Which primitive it serves |
+|---|---|
+| Agent loop | Control flow |
+| LLM integration | Decision making |
+| Tools and actions | Output handling, with results coming back as input |
+| Memory and context | Context assembly |
+| Safety and permissions | Output handling, under limits |
+| Orchestration | Control flow |
+| Extensibility | None. It's about the harness as a product, not about agency. |
+
+Six of the seven land in the five, and two pairs of them land in the same one. That's what I mean by a level lower. Their list describes how today's harnesses are organized. The five describe what any of that is for. [The four-element paper](https://arxiv.org/abs/2606.10106) maps the same way, and [CoALA](https://arxiv.org/abs/2309.02427), which organizes language agents around memory, actions, and a decision procedure, already separates much of this, though it doesn't split deciding from control flow.
+
 **Compare mechanisms.** Hold four still and change one. That's how we learn which memory system is best for which job, and it's the experiment we can't run cleanly today.
 
 **Find where something broke.** It never got the fact, the model never saw it, the model chose wrong, the tool failed, or it quit too early. Those are five different problems with five different fixes.
 
 **Build for the job.** Once we know which mechanisms work for which tasks, we can design each of the five on purpose.
 
-## Where I expect pushback
+## Where it's weakest
 
-The objection I expect most is that a thermostat doesn't have agency. Fair. But any line you draw higher up, at planning or language, cuts out animals that plainly do. I think it's more useful to say agency comes in degrees, and that the degree is set by the mechanisms.
+It rests on the definition. If you define an agent differently, you may get a different list. I've used the broad definition on purpose, the one under which a thermostat counts.
 
-The weakest spot is control flow in the simplest systems. In a thermostat it's hard to point to the part that does it. It just runs. I still think it's a separate function, because in richer systems something clearly can override the decision, but that's where I'd push if I were arguing against me.
+That's the objection I expect most: a thermostat doesn't have agency. Fair. But any line you draw higher up, at planning or language, cuts out animals that plainly do. I think it's more useful to say agency comes in degrees, and that the degree is set by the mechanisms.
+
+And control flow is hard to point to in the simplest systems. In a thermostat it just runs. I still think it's a separate function, because in richer systems something clearly can override the decision, but that's where I'd push if I were arguing against me.
 
 ## Summary
 
