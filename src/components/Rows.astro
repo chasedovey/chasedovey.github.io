@@ -1,19 +1,29 @@
 ---
-// One list pattern for the whole site: a muted left column, then name and one line.
+// The list pattern for the whole site: a quiet left column, then name, role and an optional detail line.
+// `group` hides a left-column value that repeats the row above, so runs of one type read as a group.
 interface Item { meta?: string; name: string; text?: string; detail?: string; href?: string; todo?: string }
-interface Props { items: Item[] }
-const { items } = Astro.props;
+interface Props { items: Item[]; group?: boolean }
+const { items, group = false } = Astro.props;
 ---
 <ul class="rows">
-  {items.map((item) => (
-    <li class={item.todo ? 'is-todo' : undefined}>
-      <span class="meta">{item.meta}</span>
-      <span>
-        {item.href ? <a class="name" href={item.href}>{item.name}</a> : <span class="name">{item.name}</span>}
-        {item.text && <span class="text"> · {item.text}</span>}
-        {item.todo && <span class="todo" title={item.todo}>placeholder</span>}
-        {item.detail && <span class="detail">{item.detail}</span>}
-      </span>
-    </li>
-  ))}
+  {items.map((item, i) => {
+    const repeat = group && i > 0 && items[i - 1].meta === item.meta;
+    const Tag = item.href ? 'a' : 'div';
+    return (
+      <li class:list={{ 'is-todo': item.todo, 'group-start': group && !repeat && i > 0 }}>
+        <Tag class="row" href={item.href}>
+          <span class="meta">{repeat ? '' : item.meta}</span>
+          <span class="body">
+            <span class="line">
+              <span class="name">{item.name}</span>
+              {item.text && <span class="text">{item.text}</span>}
+              {item.todo && <span class="todo" title={item.todo}>placeholder</span>}
+            </span>
+            {item.detail && <span class="detail">{item.detail}</span>}
+          </span>
+          {item.href && <span class="arrow" aria-hidden="true">↗</span>}
+        </Tag>
+      </li>
+    );
+  })}
 </ul>

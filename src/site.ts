@@ -51,9 +51,9 @@ export const experience = [
 ];
 
 export const certifications = [
-  { meta: 'Microsoft', name: 'Azure Solutions Architect Expert', text: 'Administrator, Security Engineer, Network Engineer, AI Fundamentals, Fundamentals, Certified Trainer' },
-  { meta: 'AWS', name: 'Solutions Architect Associate', text: 'Cloud Practitioner' },
-  { meta: 'CompTIA', name: 'CySA+', text: 'Security+, Security Analytics Professional' },
+  { issuer: 'Microsoft', items: ['Azure Solutions Architect Expert', 'Azure Administrator', 'Azure Security Engineer', 'Azure Network Engineer', 'Azure AI Fundamentals', 'Azure Fundamentals', 'Certified Trainer'] },
+  { issuer: 'AWS', items: ['Solutions Architect Associate', 'Cloud Practitioner'] },
+  { issuer: 'CompTIA', items: ['CySA+', 'Security+', 'Security Analytics Professional'] },
 ];
 
 export const volunteer = [

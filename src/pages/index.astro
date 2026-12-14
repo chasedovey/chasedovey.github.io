@@ -7,59 +7,104 @@ import { site, links, experience, certifications, volunteer, written, spoken, bu
 <Base>
   <section id="about" class="about">
     <h2 class="sr">About</h2>
-    <div class="who">
+
+    <div class="hero rise">
       {site.headshot ? (
-        <img class="face" src={site.headshot} alt="" width="64" height="64" />
+        <img class="face" src={site.headshot} alt="" width="72" height="72" />
       ) : (
         <div class="face empty" title="Headshot placeholder" aria-hidden="true"></div>
       )}
-      <div>
-        <p class="name">{site.name}</p>
-        <p class="role">{site.label}</p>
-      </div>
+      <h1 class="name">{site.name}</h1>
+      <p class="role">{site.label}</p>
+      <div class="bio">{site.bio.map((p) => <p>{p}</p>)}</div>
+
+      <ul class="chips">
+        {links.map((l) => (
+          <li>{l.href ? <a href={l.href} rel="me">{l.label}</a> : <span class="pending" title={l.todo}>{l.label}</span>}</li>
+        ))}
+        <li><a href={`mailto:${site.email}`}>Email</a></li>
+        <li>{site.resume ? <a href={site.resume}>Résumé</a> : <span class="pending" title="add the résumé PDF">Résumé</span>}</li>
+      </ul>
     </div>
 
-    <div class="bio">{site.bio.map((p) => <p>{p}</p>)}</div>
+    <div class="sub"><h3>Experience</h3><Rows items={experience} /></div>
 
-    <p class="links">
-      {links.map((l) =>
-        l.href ? <a href={l.href} rel="me">{l.label}</a> : <span class="pending" title={l.todo}>{l.label}</span>
-      )}
-      <a href={`mailto:${site.email}`}>Email</a>
-      {site.resume ? <a href={site.resume}>Résumé</a> : <span class="pending" title="add the résumé PDF">Résumé</span>}
-    </p>
+    <div class="sub">
+      <h3>Certifications</h3>
+      {certifications.map((group) => (
+        <div class="certs">
+          <span class="issuer">{group.issuer}</span>
+          <ul class="chips small">{group.items.map((c) => <li><span>{c}</span></li>)}</ul>
+        </div>
+      ))}
+    </div>
 
-    <div class="sub"><h3 class="label">Experience</h3><Rows items={experience} /></div>
-    <div class="sub"><h3 class="label">Certifications</h3><Rows items={certifications} /></div>
-    <div class="sub"><h3 class="label">Volunteer</h3><Rows items={volunteer} /></div>
+    <div class="sub"><h3>Volunteer</h3><Rows items={volunteer} /></div>
   </section>
 
   <section id="works">
     <h2>Works</h2>
-    <div class="sub first">
-      <h3 class="label">Written</h3>
-      <Rows items={written} />
+    <div class="sub first"><h3>Written</h3><Rows items={written} group /></div>
+    <div class="sub"><h3>Spoken</h3><Rows items={spoken} group /></div>
+    <div class="sub">
+      <h3>Built</h3>
+      <ul class="cards">
+        {built.map((b) => (
+          <li>
+            <a href={b.href}>
+              <span class="tag">{b.meta}</span>
+              <span class="title">{b.name}</span>
+              <span class="desc">{b.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
-    <div class="sub"><h3 class="label">Spoken</h3><Rows items={spoken} /></div>
-    <div class="sub"><h3 class="label">Built</h3><Rows items={built} /></div>
   </section>
 
-  <p class="end"><SubscribeButton quiet /></p>
+  <div class="cta">
+    <p>{site.subscribePitch}</p>
+    <SubscribeButton quiet />
+  </div>
 </Base>
 
 <style>
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .about { margin-top: 0; }
-  .who { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.75rem; }
-  .face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
-  .face.empty { border: 1px dashed var(--faint); }
-  .name { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; margin: 0; }
-  .role { margin: 0.2rem 0 0; color: var(--muted); }
-  .bio p { margin: 0 0 0.6rem; font-size: 1.0625rem; line-height: 1.55; }
-  .bio p:first-child { color: var(--fg); }
+
+  .face { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; margin-bottom: 1.75rem; }
+  .face.empty { border: 1px dashed var(--faint); background: var(--hover); }
+  .name { font-size: clamp(2.5rem, 8vw, 3.5rem); line-height: 1; letter-spacing: -0.05em; font-weight: 600; margin: 0; }
+  .role { margin: 0.75rem 0 0; color: var(--muted); font-size: 1.125rem; letter-spacing: -0.01em; }
+  .bio { margin-top: 2rem; max-width: 34rem; }
+  .bio p { margin: 0 0 0.5rem; font-size: 1.125rem; line-height: 1.5; letter-spacing: -0.01em; }
   .bio p + p { color: var(--muted); }
-  .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 1.25rem 0 0; font-size: 0.875rem; }
-  .pending { color: var(--faint); border-bottom: 1px dashed var(--faint); cursor: help; }
+
+  ul.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 2rem 0 0; padding: 0; }
+  ul.chips li > * { display: inline-block; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s, background 0.15s; }
+  ul.chips a:hover { border-color: var(--faint); background: var(--hover); }
+  ul.chips .pending { color: var(--faint); border-style: dashed; border-color: var(--faint); background: none; cursor: help; }
+  ul.chips.small { margin: 0; gap: 0.35rem; }
+  ul.chips.small li > * { padding: 0.2rem 0.65rem; color: var(--muted); }
+
+  .certs { display: grid; grid-template-columns: var(--col) 1fr; gap: 0 1rem; align-items: baseline; padding: 0.4rem 0; }
+  .issuer { font-family: var(--mono); font-size: 0.75rem; color: var(--faint); }
+
   .sub.first { margin-top: 0; }
-  .end { margin-top: 4rem; }
+
+  ul.cards { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+  ul.cards a { display: flex; flex-direction: column; height: 100%; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); transition: border-color 0.15s, transform 0.15s; }
+  ul.cards a:hover { border-color: var(--faint); transform: translateY(-2px); }
+  .tag { font-family: var(--mono); font-size: 0.6875rem; color: var(--faint); margin-bottom: 0.6rem; }
+  .title { font-weight: 500; letter-spacing: -0.01em; }
+  .desc { color: var(--muted); font-size: 0.875rem; margin-top: 0.15rem; }
+
+  .cta { margin-top: 6rem; padding: 2rem; border: 1px solid var(--line); border-radius: 18px; background: var(--card); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+  .cta p { margin: 0; font-size: 1.0625rem; letter-spacing: -0.01em; }
+
+  @media (max-width: 34rem) {
+    ul.cards { grid-template-columns: 1fr; }
+    .certs { grid-template-columns: 1fr; gap: 0.35rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { ul.cards a:hover { transform: none; } }
 </style>
