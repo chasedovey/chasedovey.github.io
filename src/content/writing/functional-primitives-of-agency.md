@@ -19,13 +19,15 @@ This essay makes the argument for both claims. It is a proposal to the people wh
 
 The field has agreed on a problem and not yet on the terms for solving it.
 
-The problem is that an agent's results depend on far more than its model. This has been said for some time. [AI Agents That Matter](https://arxiv.org/abs/2407.01502) found that agent evaluation lacks standard practices and that this causes widespread failures of reproducibility. More recently, [Stop Comparing LLM Agents Without Disclosing the Harness](https://arxiv.org/abs/2605.23950) argues that the harness is often a stronger determinant of performance than the model it wraps, and a run of controlled studies has measured the effect by holding the model fixed and changing what surrounds it.
+The background is older than harnesses. [AI Agents That Matter](https://arxiv.org/abs/2407.01502) found a lack of standardization in how agents are evaluated, leading to what its authors call a pervasive lack of reproducibility.
+
+The sharper version of the problem is about the harness. [Stop Comparing LLM Agents Without Disclosing the Harness](https://arxiv.org/abs/2605.23950) argues that for long-horizon tasks, across models of comparable frontier capability, the harness is often a stronger determinant of performance than the model it wraps. Controlled studies that hold the model fixed and change the harness have begun to test this. Their results are mixed, and I return to them below. What several of them conclude, and one states directly, is that the unit to evaluate is the model and harness together.
 
 So the call is to disclose the harness. That raises the next question: disclose it in what terms?
 
-Here the field has not converged. Each paper that takes a harness apart produces its own list of components, and the lists are lists of mechanisms: a tool registry, a context manager, an execution loop, a permission system, a memory store. They are drawn from the coding agents of one particular year. They do not agree with each other, and they will not describe the agents of five years from now, because mechanisms change.
+There are answers on offer. The same paper proposes a Harness Card built on seven layers. A source-code study of eleven harnesses proposes seven subsystems. Another paper defines a harness by four necessary elements. These are careful pieces of work, and I draw on them below. But the lists differ in number and in how they divide the system, and each is built from the AI agents of the present, mostly coding agents. None of them is meant to describe an agent that is not built on a language model.
 
-A shared vocabulary cannot be built on mechanisms. It has to be built on what the mechanisms are for.
+I think a shared vocabulary should start one level lower, with what any agent has to do. If that level is fixed, descriptions of particular systems can be compared against it, and they can change as the systems do.
 
 ## Function and mechanism
 
@@ -53,7 +55,7 @@ The action has to depend on the sensing. A machine that does the same thing what
 
 And the pursuit continues. A goal is approached over repeated cycles of sensing and acting, each one starting from the result of the last.
 
-The whole argument rests on this sentence. If the definition is rejected, the rest can be rejected with it. I think it is close to the one most people already use, and it is deliberately permissive, because the claim is about agency in general.
+The whole argument rests on this sentence. If the definition is rejected, the rest can be rejected with it. It is the traditional definition from artificial intelligence, under which a thermostat qualifies. Current usage in the field is often narrower and reserves the word for systems built on language models. I am using the broad one deliberately, because the claim is about agency in general.
 
 ## The five primitives
 
@@ -101,23 +103,36 @@ It is the function that makes the others into a cycle. It is also where an agent
 
 ## Agent = Harness(Model)
 
-In an AI agent, the language model performs decision making. Everything else is the harness. The harness handles input, assembles the context the model is shown, handles the model's output, and controls the flow from one cycle to the next.
+In an AI agent, decision making is performed chiefly by a language model. What surrounds the model is the harness. The harness handles input, assembles the context the model is shown, handles the model's output, and controls the flow from one cycle to the next.
 
-The usual way to write this is Agent = Model + Harness. The plus sign says three things, and I think all three are wrong.
+The formula that became popular in early 2026 is Agent = Model + Harness. The people who write it generally also say that the harness wraps the model, so my disagreement is not with what they mean. It is with the notation, because the notation is what gets repeated, and the plus sign suggests three things that I think are wrong.
 
 <div class="figure"><svg class="fp" role="img" aria-label="Two ways to draw an AI agent. Model plus harness: two boxes side by side, each touching the environment. Harness of model: the model sits inside the harness, and only the harness touches the environment." viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:720px"><defs><marker id="fp-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="ttl" x="180" y="34" text-anchor="middle">Model + Harness</text><text class="lab" x="180" y="54" text-anchor="middle">two peers, side by side</text><rect class="key" x="50" y="84" width="110" height="70" rx="10"/><text x="105" y="123.5" text-anchor="middle">Model</text><text x="180" y="124" text-anchor="middle" style="font-size:18px">+</text><rect class="box" x="200" y="84" width="110" height="70" rx="10"/><text x="255" y="123.5" text-anchor="middle">Harness</text><rect class="env" x="30" y="214" width="300" height="50" rx="12"/><text class="lab" x="180" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M105,158 L105,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="a" d="M255,158 L255,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="wrap" d="M360,20 L360,270"/><text class="ttl" x="540" y="34" text-anchor="middle">Harness(Model)</text><text class="lab" x="540" y="54" text-anchor="middle">one inside the other</text><rect class="box" x="420" y="72" width="240" height="96" rx="12"/><text x="436" y="93">Harness</text><rect class="key" x="485" y="102" width="110" height="50" rx="10"/><text x="540" y="131.5" text-anchor="middle">Model</text><rect class="env" x="390" y="214" width="300" height="50" rx="12"/><text class="lab" x="540" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M540,172 L540,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/></svg></div>
 
-**It says the parts sit side by side.** They do not. The model never touches the environment. Everything it receives was captured and assembled by the harness, and everything it produces is carried out, or not carried out, by the harness. The model is inside. The relation is containment.
+**It suggests the parts sit side by side.** They do not. The model never touches the environment. Everything it receives was captured and assembled by the harness, and everything it produces is carried out, or not carried out, by the harness. The disclosure paper puts this formally: the model has no direct access to the state of the world, only to the projection of it that the harness chooses to expose. The model is inside. The relation is containment.
 
-**It says the contributions add.** If they added, a better model would improve every harness by about the same amount, and a better harness would improve every model by about the same amount. The controlled studies find the opposite: the same model performs very differently in different harnesses, and changing the harness can change which model comes out ahead. The two interact. A result belongs to the pair.
+**It suggests the contributions add.** If they added, a better model would improve every harness by about the same amount, and a better harness would improve every model by about the same amount. The evidence on this is early and mixed, and I want to state it fairly.
 
-**It says the parts are peers.** They are not the same kind of thing. The harness is a structure with a place in it for a decision maker. The model is what fills that place.
+- One study ran three models in three harnesses on a hundred coding tasks. A different model came first in each harness, and scores varied more across harnesses than across models. The margins were small and no significance tests were reported.
+- A second, on banking conduct rules, found that the harness changed one model's compliance by more than eleven points and another's not at all. Its test for an interaction between model and harness fell just short of significance, and its author calls the result suggestive.
+- A third found very large differences between harnesses for small local models, from single runs, with a harness its authors wrote among those compared.
+- A fourth compared vendor harnesses with a neutral one on two frontier models and could not resolve any difference in tasks solved. In a later look at its own data, it found the harness effect depended on the kind of task.
 
-Function application says what the plus sign cannot. The harness is a function. It takes a decision maker and returns an agent. Apply the same harness to a different model and you get a different agent. Apply a different harness to the same model and you also get a different agent. The model is the argument, and it is replaceable, which is exactly how these systems are built and used.
+I read this as favouring interaction over simple addition, with the effect largest where models are weakest. It is not settled, and it is the part of this proposal most exposed to future evidence.
 
-The notation also generalises. A thermostat's housing, sensor, and relay are a harness around a comparator. A body is a harness around a nervous system. In each case four functions surround a fifth, and the agent is what you get when the surrounding structure is applied to something that decides.
+**It suggests the parts are peers.** They are not the same kind of thing. The harness is a structure with a place in it for a decision maker. The model is what fills that place.
 
-This is why I describe my work as harness engineering. It is the engineering of four of the five primitives around a decision maker that someone else built.
+Function application says what the plus sign cannot. The harness is a function. It takes a decision maker and returns an agent. Apply the same harness to a different model and you get a different agent. Apply a different harness to the same model and you also get a different agent.
+
+Two qualifications keep this honest.
+
+First, the model is not the only thing in an AI agent that decides. A harness can settle some matters by rule, and it can contain smaller models of its own, such as one that approves or blocks an action. How much of the deciding is given to the main model is itself a design choice. This does not disturb the five functions. Decision making is a function, and it can be carried out by more than one mechanism in the same agent.
+
+Second, real harnesses are often tuned to particular models, with different prompts and tools for each. So swapping the model is not always clean in practice. I take that as further evidence that the two are not independent.
+
+The notation also generalises. A thermostat's housing, sensor, and relay are a harness around a comparator. A body is a harness around a nervous system. In each case the other functions surround decision making, and the agent is what you get when the surrounding structure is applied to something that decides.
+
+This is why I describe my work as harness engineering. It is the engineering of the functions around a decision maker that someone else built, including the choice of what that decision maker is asked to decide.
 
 ## The argument for irreducibility
 
@@ -157,7 +172,7 @@ If two of the five could never come apart, in any agent, they would really be on
 
 **Decision making and control flow.** This is the pair most easily confused, because "go again or stop" sounds like a decision. The line is this: decision making selects the output, and control flow acts on what that output is. When a model's output contains a request to use a tool, the model made the decision, and control flow ran the next cycle because of it. A step limit that halts a runaway agent shows the two apart: the decision maker chose to continue, and control flow stopped it anyway.
 
-There is a second kind of evidence. In every agent I have examined, the mechanism for one function can be replaced without touching the others: a new sensor, a different model, a stricter executor, a different loop. Parts that can be replaced independently are separate parts.
+There is a second kind of evidence. In the agents I have examined, the mechanism for one function can be replaced while the others keep working: a new sensor, a different model, a stricter executor, a different loop. The best results often come from tuning them together, but parts that can be replaced one at a time are separate parts.
 
 ### Together they are enough
 
@@ -235,13 +250,13 @@ The animal's decision maker is built from billions of these. So the primitives r
 | Output handling | Text shown to the user, or a tool call that is executed |
 | Control flow | Go again, hand back to the user, or stop |
 
-Four of these rows are the harness. One is the model.
+In the usual arrangement, four of these rows are the harness and one is the model.
 
 ## Objections
 
 **"A thermostat is not really an agent."** If it is not, the line has to be drawn somewhere, and I do not know a principled place to draw it. Every proposed line, such as learning, planning, or language, excludes some animals that are plainly agents. I think it is better to say that agency comes in degrees, and that the degree lies in the richness of the mechanisms, not in which functions are present. A thermostat is a very simple agent. That is a useful thing for it to be, because it lets the simplest case be studied.
 
-**"This is just sense, think, act."** The loop is old and I am not claiming to have found it. What the familiar loops leave out is what this proposal adds. They do not separate what arrived from what the decision was made from, so context assembly disappears into sensing or into thinking. They do not separate selecting from doing, so output handling disappears into acting. And they draw the loop itself as an arrow, not as a function with a mechanism that can be changed. Those three omissions are where most of the engineering of AI agents now happens.
+**"This is just sense, think, act."** The loop is old and I am not claiming to have found it. What the familiar three-step loops leave out is what this proposal makes explicit. They do not separate what arrived from what the decision was made from, so context assembly disappears into sensing or into thinking. They do not separate selecting from doing, so output handling disappears into acting. And they draw the loop itself as an arrow, not as a function with a mechanism that can be changed. For language agents, CoALA already makes several of these separations, and I say so below. What I have not found elsewhere is all five named as functions, held apart from one another, and claimed of every agent.
 
 **"Decision making and control flow are the same thing."** They can be performed by the same mechanism, and in simple agents they are. They are still different functions, because one can override the other. A limit on steps, a timeout, and a human pressing stop are all control flow acting against what the decision maker selected.
 
@@ -251,15 +266,17 @@ Four of these rows are the harness. One is the model.
 
 I built four of these functions for years before I built them around a model. In operations and cloud infrastructure I worked on systems that captured events, gathered what was needed to act on them, carried out actions under limits, and ran in cycles. What decided, in the middle, was a rule or a script. When language models arrived, the mechanism in the middle changed. The architecture did not. That is what convinced me the architecture is the real subject.
 
-The proposal gives harness engineering a definition: it is the design of input handling, context assembly, output handling, and control flow around a decision maker.
+Harness engineering already has a definition: the discipline of designing and evolving the runtime around the model. The proposal adds what that runtime is for. It is the design of input handling, context assembly, output handling, and control flow around a decision maker, together with the path by which the harness reaches that decision maker.
 
-It also gives a place to everything a harness is said to contain. One recent definition describes the harness as the layer that governs context construction, tool interaction, orchestration, and verification. In the terms of this proposal, context construction is context assembly. Tool interaction is output handling, with the tool's result returning through input handling. Orchestration is control flow. Verification is the cycle used on itself: an output is checked, the result returns as input, and control flow acts on it. Nothing in the list falls outside the five, and the five say what each item is for.
+Existing descriptions of a harness can be read against the five. One definition describes the harness as the layer that governs context construction, tool interaction, orchestration, and verification. Context construction is context assembly. Tool interaction is output handling, with the tool's result returning through input handling. Orchestration is control flow. Verification is the cycle used on itself: an output is checked, the result returns as input, and control flow acts on it.
+
+The fuller taxonomies contain things the five do not name, and I do not want to claim otherwise. The harness's connection to the model, with its protocols, retries, and choice of model, is the harness's side of decision making. Permissions and sandboxes are output handling under limits. But logging and audit, governance, user interfaces, and the plugin and extension surfaces that now dominate real products are not functions of agency. They are properties of a harness as software that people have to operate, trust, and extend. An agent needs the five to be an agent. A product needs a good deal more to be a product.
 
 ## What I am proposing we do
 
-- **Describe agents by these five.** When an agent or a harness is presented, say how it implements each function. Comparisons between systems then line up part against part.
+- **Describe agents by these five.** When an agent or a harness is presented, say how it implements each function. Comparisons between systems then line up part against part. A disclosure format such as the Harness Card could be organised this way.
 - **Write the composition as Harness(Model).** It states that the harness contains the model, that the model is replaceable, and that the result belongs to the pair.
-- **Report results for the pair.** State the harness in its parts alongside the model. A score for a model alone is a score for an unnamed harness.
+- **Report results for the pair.** State the harness in its parts alongside the model, and the kind of task. A score for a model alone is a score for an unnamed harness.
 - **Vary one function at a time.** To learn why one agent beats another, hold four functions fixed and change one. Without shared names for the parts, that experiment cannot be described.
 - **Locate failures in a function.** The fact never arrived. It arrived and was not shown to the model. It was shown and the choice was wrong. The choice was right and the action failed. Or the cycle stopped at the wrong time. Each is a different fault with a different fix.
 - **Build one function at a time.** Each step leaves something that runs.
@@ -270,11 +287,17 @@ The pieces of this are old, and the proposal would deserve less trust if they we
 
 Cybernetics described purposeful behaviour as a loop of sensing, comparing, and acting in the 1940s, and used the thermostat as its standard example. The standard textbook of artificial intelligence defines an agent as something that perceives its environment through sensors and acts on it through actuators, and sorts agents by how they decide, from simple reflexes to systems that learn. Robotics has sense, plan, act. Military strategy has observe, orient, decide, act, in which "orient" is close to what I call context assembly.
 
-For AI agents specifically, [Cognitive Architectures for Language Agents](https://arxiv.org/abs/2309.02427), known as CoALA, observes that the field lacks a systematic framework for organising agents and proposes one, with parts borrowed from cognitive science: kinds of memory, a space of actions, and a decision procedure. It is an architecture for one family of agents, described by its modules.
+[Cognitive Architectures for Language Agents](https://arxiv.org/abs/2309.02427), known as CoALA, observes that the field lacks a framework for organising agents and proposes one, drawing on cognitive science and symbolic artificial intelligence. It defines a language agent by three things: its memory, a set of internal and external actions, and a decision making procedure. It is closer to this proposal than a list of modules would be. It separates what is observed from the working memory a decision is made from, it separates selecting an action from executing it, and it treats the decision procedure as a program that can be changed. It also argues, as I do, that standard terms allow systems to be compared. Its scope is language agents. It does not separate decision making from control flow, and it does not argue that its parts are irreducible.
 
-Since then a literature on harnesses has grown quickly. One source-code study of eleven coding agents opens with the statement that [an agent is a model plus a harness](https://arxiv.org/abs/2609.00006) and catalogues the loop, tools, context management, safety controls, and orchestration that those harnesses contain. That work, and the surveys around it, describe carefully what today's harnesses are made of.
+Since then a literature on harnesses has grown quickly.
 
-I am proposing something different in kind, in three ways. The composition is Harness(Model), not Model + Harness. The parts are functions, fixed in number and argued to be irreducible, with the mechanism left open. And the claim is about agency as such, so it covers a thermostat, a plant, and a neuron as well as an AI agent. The function is the purpose of the primitive. The mechanism is its implementation.
+[One paper](https://arxiv.org/abs/2606.10106) defines an agent harness by necessary and sufficient conditions. It names four elements, an agent loop, a tool interface, context management, and control mechanisms, and it argues for each by removing it and showing what is left. That is the same form of argument I use above, and it was made first. The difference is the question. That paper asks what makes a piece of software a trustworthy harness for a language model. I am asking what makes any system an agent.
+
+[A source-code study of eleven harnesses](https://arxiv.org/abs/2609.00006) opens with the statement that an agent is a model plus a harness, and describes the harness as the runtime that couples a model to the world through a loop, tools, context management, safety controls, orchestration, and extension surfaces. It maps seven subsystems, gives each a stated role apart from its implementations, and offers them as a reference anatomy for coding agents.
+
+The disclosure paper cited earlier proposes its own seven layers and a card for reporting them.
+
+What this proposal adds to that work is three things. The composition is written Harness(Model). The parts are five functions, argued to be necessary, distinct, and sufficient. And the claim is about agency as such, so it covers a thermostat, a plant, and a neuron as well as an AI agent. The function is the purpose of the primitive. The mechanism is its implementation.
 
 ## What would show this wrong
 
@@ -285,4 +308,6 @@ The proposal fails if any part of the argument fails.
 - **Sufficiency:** a part of some agent that is required for its agency and has no home in the five.
 - **Composition:** evidence that model and harness contribute independently, so that their effects simply add.
 
-I have looked for each and not found it. I am publishing the proposal so that others can look harder.
+I have looked for the first three and not found them. On the fourth the evidence is mixed, as set out above, and at least one line of work is reported to model an agent's ability as separate model and harness components. That is where I would look first to prove this wrong.
+
+I am publishing the proposal so that others can look harder.
