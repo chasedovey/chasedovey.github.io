@@ -1,15 +1,29 @@
 # To do
 
+All site content is in `src/site.ts`. Placeholders show on the site with a dashed "placeholder" tag.
+
+## Facts to confirm
+
+- [ ] Microsoft title: the old résumé says "Senior Context Developer". Confirm it is not a typo for "Content".
+- [ ] "20.8M minutes viewed": taken from the old résumé; could not be checked against a public source.
+- [ ] Draft intro line, proof points, "Currently" list and both bios.
+- [ ] Software selection (HarnessGateway, TinyClaw, nanollama): confirm these are the right three.
+- [ ] Services name shown as "O'Dovey".
+- [ ] HarnessGateway links point at GitHub until it has a working site.
+
 ## Needed from Chase
 
-- [ ] Substack embed URL (goes in `substackEmbedUrl` in `src/site.ts`)
-- [ ] Confirm the X, YouTube and Substack links in `src/site.ts`
-- [ ] Headshot for the About page
-- [ ] Résumé, as a page or a PDF
-- [ ] Review the draft tagline and focus line on the home page
-- [ ] Review the draft bio on the About page
-- [ ] Decide the services name shown on the site (currently "O'Dovey")
-- [ ] Decide which cdovey.dev posts to bring over, if any
+- [ ] Substack embed URL (`substackEmbedUrl`)
+- [ ] X, YouTube, Substack, Hugging Face and Google Scholar links (`links`)
+- [ ] Headshot (`headshot`), plus downloadable versions for the Bio page
+- [ ] Résumé PDF (`resume`)
+- [ ] Which cdovey.dev posts to bring over, if any
+
+## Stubs to replace as the work lands
+
+- [ ] Research: first preprint
+- [ ] Teaching: book
+- [ ] Teaching: talks
 
 ## Before launch on chasedovey.com
 
@@ -25,7 +39,6 @@
 
 - [ ] Redirect cdovey.dev to the matching chasedovey.com pages
 - [ ] Update every profile link to `https://chasedovey.com`
-- [ ] Add Research, Books, Courses, Talks and Ventures pages as each gets its first entry
 
 ## Maintenance
 

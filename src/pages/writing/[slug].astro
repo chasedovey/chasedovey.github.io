@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Subscribe from '../../components/Subscribe.astro';
 import { render } from 'astro:content';
 import { getPosts, formatDate } from '../../posts';
 
@@ -12,8 +13,14 @@ const { Content } = await render(post);
 ---
 <Base title={post.data.title} description={post.data.description}>
   <article>
-    <p class="muted small"><time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time></p>
+    <p class="label"><time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time></p>
     <h1>{post.data.title}</h1>
     <div class="prose"><Content /></div>
   </article>
+  <hr />
+  <Subscribe />
 </Base>
+
+<style>
+  hr { border: 0; border-top: 1px solid var(--line); margin: 4rem 0 0; }
+</style>

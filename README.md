@@ -13,10 +13,10 @@ npm run dev
 
 | To change | Edit |
 |---|---|
-| Tagline, email, social links, newsletter embed, orgs | `src/site.ts` |
+| Any text, link, list entry or placeholder | `src/site.ts` |
 | A post | One Markdown file in `src/content/writing/` |
-| Page text | `src/pages/*.astro` |
-| Colors, fonts, layout | `src/layouts/Base.astro` |
+| Home page layout | `src/pages/index.astro` |
+| Colors, fonts, spacing | `src/layouts/Base.astro` |
 
 ## To do
 
