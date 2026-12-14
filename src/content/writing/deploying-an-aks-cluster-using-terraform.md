@@ -1,275 +1,195 @@
 ---
 title: "Deploying an AKS Cluster Using Terraform"
-description: "How to deploy an Azure Kubernetes Service cluster with Terraform, from configuration to a running cluster."
+description: "Deploy an Azure Kubernetes Service cluster with Terraform, run Nginx on it, and expose it to the internet through a LoadBalancer service."
 date: 2024-02-28
-source: "Medium"
 ---
-### Introduction
+Running one container with Docker is simple. Running many containers across many machines, as microservice architectures do, needs an orchestrator, and Kubernetes became the standard one. Azure Kubernetes Service (AKS) is Azure's managed Kubernetes: Azure runs the control plane and you manage the workloads and node pools.
 
-In the realm of modern application development, a deep understanding of public cloud infrastructure is advantageous, particularly for cloud-native hosting solutions such as containers. These days most applications are deployed via container solutions, and this is known as containerization. The shift towards containerizing applications illuminated the limitations of relying solely on Docker and like container hosting solutions due to a lack of orchestration capabilities, especially with more complex multi-container deployments that are seen with microservice architectures. These limitations paved the way for Kubernetes as an orchestration solution for managing complex multi-container deployments. Atop Kubernetes, public cloud platforms such as Azure created services that are essentially managed versions of Kubernetes such as the Azure Kubernetes Service (AKS). AKS simplifies the deployment and management of Kubernetes. Now, the big question is: How we can take part in implementing these solutions? I aim to answer that question within this article where we will be deploying an AKS cluster using Terraform, which shows the efficacy of using Infrastructure as Code (IaC) when deploying AKS and following our AKS cluster deployment we will deploy Nginx using the publicly available container image. Then finally, we will expose it to the public internet as a proof of concept for how we might deploy applications to AKS.
+This walkthrough deploys an AKS cluster with Terraform, deploys Nginx from its public image, and exposes it to the internet as a proof of concept for deploying applications to AKS.
 
-### Why Terraform?
+## Why Terraform
 
-Terraform is a very popular IaC tool for making declarative deployment to various providers such as Azure. Additionally, it is usable across provider platforms, which makes it a useful tool for managing multi-cloud/hybrid-cloud environments. We will be using it to deploy our AKS cluster into Azure.
+Terraform is a widely used Infrastructure as Code (IaC) tool. You declare the resources you want and Terraform works out the API calls to create them. It works across providers, which makes it useful for multi-cloud and hybrid environments.
 
-### Terraform Configuration for AKS
+## Terraform configuration
 
-Below we see ourmain.tf for deploying our cluster to Azure while creating a resource group just in case you didn’t have one.
+This is the whole `main.tf`. It was written against version 3.x of the `azurerm` provider (3.93 as of early 2024).
 
-    provider "azurerm" {
-      features {}
-    }
+```hcl
+provider "azurerm" {
+  features {}
+}
 
-    resource "azurerm_resource_group" "aks_rg" {
-      name     = "myAKSResourceGroup"
-      location = "East US"
-    }
+resource "azurerm_resource_group" "aks_rg" {
+  name     = "myAKSResourceGroup"
+  location = "East US"
+}
 
-    resource "azurerm_kubernetes_cluster" "aks_cluster" {
-      name                = "myAKSCluster"
-      location            = azurerm_resource_group.aks_rg.location
-      resource_group_name = azurerm_resource_group.aks_rg.name
-      dns_prefix          = "myakscluster"
-      
-      default_node_pool {
-        name       = "default"
-        node_count = 3
-        vm_size    = "Standard_DS2_v2"
-      }
+resource "azurerm_kubernetes_cluster" "aks_cluster" {
+  name                = "myAKSCluster"
+  location            = azurerm_resource_group.aks_rg.location
+  resource_group_name = azurerm_resource_group.aks_rg.name
+  dns_prefix          = "myakscluster"
 
-      identity {
-        type = "SystemAssigned"
-      }
+  default_node_pool {
+    name       = "default"
+    node_count = 3
+    vm_size    = "Standard_DS2_v2"
+  }
 
-      tags = {
-        Environment = "Development"
-      }
-    }
+  identity {
+    type = "SystemAssigned"
+  }
 
-    output "client_certificate" {
-      value = azurerm_kubernetes_cluster.aks_cluster.kube_config.0.client_certificate
-    }
+  tags = {
+    Environment = "Development"
+  }
+}
 
-    output "kube_config" {
-      value = azurerm_kubernetes_cluster.aks_cluster.kube_config_raw
-    }
+output "client_certificate" {
+  value     = azurerm_kubernetes_cluster.aks_cluster.kube_config[0].client_certificate
+  sensitive = true
+}
 
-I am going to breakdown this terraform code block by block in the following sections.
+output "kube_config" {
+  value     = azurerm_kubernetes_cluster.aks_cluster.kube_config_raw
+  sensitive = true
+}
+```
 
-### Azure Provider Setup
+Block by block:
 
-The first part of our terraform code is designed to declare the Azure provider in our Terraform configuration to establish the foundation for provisioning resources.
+- **`provider "azurerm"`** declares the Azure provider. The empty `features {}` block is required.
+- **`azurerm_resource_group`** creates a resource group to hold the cluster, so everything shares one lifecycle.
+- **`azurerm_kubernetes_cluster`** defines the cluster. `dns_prefix` forms part of the API server's hostname. `default_node_pool` sets the node count and VM size. `identity` gives the cluster a system-assigned managed identity for managing its Azure resources. This is a minimal cluster. The [provider documentation](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster) lists the full set of arguments.
+- **The `output` blocks** expose the client certificate and the raw kubeconfig. Both values are credentials, and Terraform refuses to output them unless the outputs are marked `sensitive = true`. Read one with `terraform output -raw kube_config`.
 
-    provider "azurerm" {
-      features {}
-    }
+## Deploy the cluster
 
-### Creating a Resource Group
+You can deploy from your own machine or from Azure Cloud Shell. The commands are the same.
 
-This next part of our terraform code is a resource block that defines a resource group which will be used to organize the resources associated with the AKS cluster as they will share a common lifecycle.
+- **Local machine:** install Terraform, `kubectl` and the Azure CLI, then sign in with `az login`.
+- **Cloud Shell:** open it from the Azure portal. Terraform, `kubectl` and the Azure CLI are preinstalled and already authenticated.
 
-    resource "azurerm_resource_group" "aks_rg" {
-      name     = "myAKSResourceGroup"
-      location = "East US"
-    }
+The screenshots below are from Cloud Shell.
 
-### AKS Cluster Configuration
+1. In the directory containing `main.tf`, initialize Terraform. This downloads the `azurerm` provider.
 
-With the provider and resource group blocks configured, our next step is to define our AKS cluster resource block. This includes specifying the node size, the number of nodes, and other settings that are required for deployment. Keep in mind this example resource block is not fully inclusive of all settings for AKS clusters, please refer to the provider documentation for a comprehensive configuration.
+   ```bash
+   terraform init
+   ```
 
-    resource "azurerm_kubernetes_cluster" "aks_cluster" {
-      name                = "myAKSCluster"
-      location            = azurerm_resource_group.aks_rg.location
-      resource_group_name = azurerm_resource_group.aks_rg.name
-      dns_prefix          = "myakscluster"
-      
-      default_node_pool {
-        name       = "default"
-        node_count = 3
-        vm_size    = "Standard_DS2_v2"
-      }
+   ![Cloud Shell output of terraform init reporting hashicorp/azurerm v3.93.0 and "Terraform has been successfully initialized"](/writing/deploying-an-aks-cluster-using-terraform/1.png)
 
-      identity {
-        type = "SystemAssigned"
-      }
+2. Apply the configuration. Terraform prints the plan (2 resources to add) and waits for you to type `yes`. The cluster takes several minutes to create.
 
-      tags = {
-        Environment = "Development"
-      }
-    }
+   ```bash
+   terraform apply
+   ```
 
-This block defines a basic AKS cluster within the specified resource group, setting the stage for the deployment of containerized applications.
+   ![Cloud Shell output of terraform apply showing the plan with 2 resources to add, the confirmation prompt answered yes, and the resource group and cluster being created](/writing/deploying-an-aks-cluster-using-terraform/2.png)
 
-### Getting Started
+3. Configure `kubectl` to connect to the new cluster. This merges the cluster's credentials into `~/.kube/config`.
 
-We can deploy our IaC from our local machines and the instructions will slightly differ depending on the OS of the local machine, I will provide general steps for deploying from a local machine and then provide steps for deploying from the Azure Cloud Shell. Prior to proceeding with the deployment please ensure you have the pre-requisites for either deployment option.
+   ```bash
+   az aks get-credentials --resource-group myAKSResourceGroup --name myAKSCluster
+   ```
 
-### Deploying from Your Local Machine
+## Deploy Nginx
 
-### Pre-requisites:
+### Create the deployment
 
-- Terraform Installed
-- Kubectl Installed
-- Azure CLI Installed and Configured using az login
+Create a file named `nginx-deployment.yaml`:
 
-1.  Initialize Terraform: Prepare your configuration for deployment.
-
-&nbsp;
-
-    terraform init
-
-![](/writing/deploying-an-aks-cluster-using-terraform/1.png)
-
-Example of command and output
-
-1.  Apply Configuration: Deploy your AKS cluster.
-
-&nbsp;
-
-    terraform apply
-
-![](/writing/deploying-an-aks-cluster-using-terraform/2.png)
-
-Example of command output
-
-1.  Access Your Cluster: Once deployed, configure kubectl to connect to your new AKS cluster.
-
-&nbsp;
-
-    az aks get-credentials --resource-group myAKSResourceGroup --name myAKSCluster
-
-### Using Azure Cloud Shell
-
-Azure Cloud Shell provides a pre-configured environment to run Terraform, eliminating the need for local setup.
-
-1.  Launch Cloud Shell: Access it through the Azure portal.
-2.  Deploy: Use the same terraform init and terraform apply commands to deploy your AKS cluster.
-
-![](/writing/deploying-an-aks-cluster-using-terraform/1.png)
-
-Example of command and output
-
-![](/writing/deploying-an-aks-cluster-using-terraform/2.png)
-
-Example of command output
-
-1.  Access Your Cluster: Once deployed, configure kubectl to connect to your new AKS cluster.
-
-&nbsp;
-
-    az aks get-credentials --resource-group myAKSResourceGroup --name myAKSCluster
-
-### Deploying Nginx to AKS
-
-After setting up your AKS cluster, the next step is to deploy an application. Nginx is often used for this purpose due to its simplicity and effectiveness as a web server.
-
-1.  Deploy Nginx:
-
-First, create a deployment in Kubernetes for Nginx. This can be done using the kubectl command to apply a simple deployment configuration.
-
-- Create a file named nginx-deployment.yaml with the following content:
-
-&nbsp;
-
-    apiVersion: apps/v1
-    kind: Deployment
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx
+  template:
     metadata:
-      name: nginx-deployment
-    spec:
-      replicas: 2
-      selector:
-        matchLabels:
-          app: nginx
-      template:
-        metadata:
-          labels:
-            app: nginx
-        spec:
-          containers:
-          - name: nginx
-            image: nginx:latest
-            ports:
-            - containerPort: 80
-
-- Deploy Nginx using kubectl:
-
-&nbsp;
-
-    kubectl apply -f nginx-deployment.yaml
-
-![](/writing/deploying-an-aks-cluster-using-terraform/3.png)
-
-Example of command and output
-
-This command creates a deployment named nginx-deployment with 2 replicas, ensuring high availability of your application.
-
-1.  Expose Nginx Publicly:
-
-To make your Nginx server accessible from the internet, you need to expose it as a service in Kubernetes. This can be achieved by creating a LoadBalancer service.
-
-- Create a file named nginx-service.yaml with the following content:
-
-&nbsp;
-
-    apiVersion: v1
-    kind: Service
-    metadata:
-      name: nginx-service
-    spec:
-      type: LoadBalancer
-      ports:
-      - port: 80
-        targetPort: 80
-        protocol: TCP
-      selector:
+      labels:
         app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+```
 
-- Apply the service configuration:
+Apply it:
 
-&nbsp;
+```bash
+kubectl apply -f nginx-deployment.yaml
+```
 
-    kubectl apply -f nginx-service.yaml
+![Cloud Shell output of kubectl apply reporting deployment.apps/nginx-deployment created](/writing/deploying-an-aks-cluster-using-terraform/3.png)
 
-![](/writing/deploying-an-aks-cluster-using-terraform/4.png)
+This creates a deployment named `nginx-deployment` that keeps two Nginx pods running, so the service survives the loss of one pod.
 
-Example of command and output
+### Expose it publicly
 
-This command creates a service named nginx-service that exposes your Nginx deployment to the internet through a LoadBalancer. It might take a few minutes for the LoadBalancer to provision an external IP.
+To reach Nginx from the internet, put a `LoadBalancer` service in front of the pods. Create a file named `nginx-service.yaml`:
 
-1.  Access Nginx:
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 80
+    targetPort: 80
+    protocol: TCP
+  selector:
+    app: nginx
+```
 
-Once the LoadBalancer is provisioned, you can retrieve the external IP address of your Nginx service using the following command:
+Apply it:
 
-    kubectl get service nginx-service
+```bash
+kubectl apply -f nginx-service.yaml
+```
 
-![](/writing/deploying-an-aks-cluster-using-terraform/5.png)
+![Cloud Shell output of kubectl apply reporting service/nginx-service created](/writing/deploying-an-aks-cluster-using-terraform/4.png)
 
-Example of command and output
+The service selects pods labeled `app: nginx`. AKS responds to the `LoadBalancer` type by configuring an Azure load balancer with a public IP, which can take a few minutes.
 
-Look for the EXTERNAL-IP column in the command output. You can now access the Nginx server using this IP address in a web browser. Below is what you can expect to see.
+### Access Nginx
 
-![](/writing/deploying-an-aks-cluster-using-terraform/6.png)
+Get the service's external IP address:
 
-Example of what you should see from the browser when browsing to the public IP for the load balancer service.
+```bash
+kubectl get service nginx-service
+```
 
-### Clean Up Resources
+![Cloud Shell output of kubectl get service nginx-service showing type LoadBalancer with an external IP and port 80](/writing/deploying-an-aks-cluster-using-terraform/5.png)
 
-1.  Clean Up Resources: Delete the resources deployed by Terraform
+The `EXTERNAL-IP` column shows `<pending>` until the load balancer is ready. Once it shows an address, open `http://<EXTERNAL-IP>` in a browser.
 
-&nbsp;
+![Browser showing the default "Welcome to nginx!" page](/writing/deploying-an-aks-cluster-using-terraform/6.png)
 
-    terraform destroy
+## Clean up
 
-![](/writing/deploying-an-aks-cluster-using-terraform/7.png)
+Delete everything Terraform created. It prints what will be destroyed and waits for `yes`.
 
-Example of command output
+```bash
+terraform destroy
+```
 
-### Conclusion
+![Cloud Shell output of terraform destroy showing a plan with 2 resources to destroy, the confirmation prompt answered yes, and the cluster being destroyed](/writing/deploying-an-aks-cluster-using-terraform/7.png)
 
-Deploying an AKS cluster with Terraform shows that we can use IaC to simplify the deployment and management of our managed Kubernetes cluster and deploying an application, such as Nginx, and exposing it publicly on AKS, demonstrates the practical application of Kubernetes in managing and scaling web applications. We could easily use the same steps for the deployment of various other types of applcations and I challenge you to do so. It is very likely that container images might already exist if it is a popular technology.
+## Next steps
 
-### Next Steps
+The same steps work for other applications, and popular software usually has a public container image already.
 
-- Build an application to serve on the nginx deployment
-- Deploy a database container solution and attempt to connect the frontend and backend
-- Explore the Terraform resource provider configuration options for AKS
+- Build an application to serve from the Nginx deployment.
+- Deploy a database container and connect a frontend to it.
+- Explore the other `azurerm_kubernetes_cluster` arguments in the provider documentation.

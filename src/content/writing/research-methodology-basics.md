@@ -1,151 +1,96 @@
 ---
 title: "Research Methodology Basics for Cloud Engineers"
-description: "Learn the SEARCH framework - a structured approach to technical research that helps cloud engineers make better decisions and solve problems more efficiently."
+description: "SEARCH, a six-step framework for technical research, with a worked example choosing between DynamoDB and RDS for a microservice."
 date: 2025-01-16
-source: "averagejoeslab blog"
 ---
-# Research Methodology Basics for Cloud Engineers
+Cloud engineering involves a lot of research: evaluating a new AWS service, troubleshooting a production issue I have never seen before, comparing container orchestration platforms, working out the security implications of a deployment pattern. Without a method, that research turns into hours of going in circles. I use a framework I call **SEARCH**.
 
-As cloud engineers, we often find ourselves needing to research new technologies, troubleshoot complex issues, or evaluate different solutions. Having a solid research methodology can make the difference between spending hours going in circles and efficiently finding the answers we need.
+## The SEARCH framework
 
-## Why Research Methodology Matters in Cloud Engineering
+### S: Scope the problem
 
-In the fast-paced world of cloud technology, new services, tools, and best practices emerge constantly. Whether you're:
+- **Define the question.** What exactly am I trying to learn or solve?
+- **Set boundaries.** What is in scope and what is out?
+- **Set success criteria.** How will I know I have enough information?
 
-- **Evaluating a new AWS service** for your architecture
-- **Troubleshooting a production issue** that you've never seen before
-- **Comparing different container orchestration platforms**
-- **Understanding the security implications** of a new deployment pattern
+### E: Explore multiple sources
 
-Having a structured approach to research will save you time and lead to better decisions.
+- **Official documentation.** Start here. It is the authoritative source.
+- **Community forums.** Stack Overflow, Reddit, GitHub discussions.
+- **Engineering blogs.** The AWS and Google Cloud blogs, and vendor write-ups.
+- **Academic papers.** For the theory underneath.
 
-## The SEARCH Framework
+### A: Analyze and synthesize
 
-I've developed a simple framework called **SEARCH** that works well for technical research:
+- **Compare perspectives.** Do not rely on a single source.
+- **Look for patterns.** What do multiple sources agree on?
+- **Identify gaps.** What is still unanswered?
 
-### **S** - Scope the Problem
-- **Define your question clearly**: What exactly are you trying to learn or solve?
-- **Set boundaries**: What's in scope and what's out of scope?
-- **Identify success criteria**: How will you know when you have enough information?
+### R: Record your findings
 
-### **E** - Explore Multiple Sources
-- **Official documentation**: Always start here for authoritative information
-- **Community forums**: Stack Overflow, Reddit, GitHub discussions
-- **Expert blogs**: AWS blogs, Google Cloud blogs, vendor documentation
-- **Academic papers**: For deeper theoretical understanding
+- **Document the process.** Which sources did I check?
+- **Summarize the key insights.**
+- **Note open questions** that still need investigation.
 
-### **A** - Analyze and Synthesize
-- **Compare different perspectives**: Don't rely on a single source
-- **Look for patterns**: What do multiple sources agree on?
-- **Identify gaps**: What questions remain unanswered?
+### C: Cross-reference and validate
 
-### **R** - Record Your Findings
-- **Document your process**: What sources did you check?
-- **Summarize key insights**: What are the main takeaways?
-- **Note open questions**: What still needs investigation?
+- **Verify claims.** Can I reproduce the examples or test the scenario?
+- **Check dates.** Is the information current?
+- **Validate with peers.** Get a second opinion when possible.
 
-### **C** - Cross-Reference and Validate
-- **Verify claims**: Can you reproduce examples or test scenarios?
-- **Check dates**: Is the information current and relevant?
-- **Validate with peers**: Get a second opinion when possible
+### H: Hypothesize and test
 
-### **H** - Hypothesize and Test
-- **Form hypotheses**: Based on your research, what do you think will work?
-- **Design experiments**: How can you test your assumptions safely?
-- **Measure results**: What metrics will tell you if you're on the right track?
+- **Form a hypothesis.** Based on the research, what do I think will work?
+- **Design an experiment.** How can I test the assumption safely?
+- **Measure the result.** Which metrics tell me whether I am on the right track?
 
-## Practical Example: Choosing a Database for Microservices
+## Example: choosing a database for a microservice
 
-Let's apply the SEARCH framework to a common scenario: choosing between DynamoDB and RDS for a new microservice.
+A common decision: DynamoDB or RDS for a new microservice.
 
-### Scope (S)
-- **Question**: Should we use DynamoDB or RDS PostgreSQL for our user profile service?
-- **Constraints**: Must handle 10k+ concurrent users, sub-100ms response times, cost-effective
-- **Success criteria**: Clear recommendation with pros/cons and cost estimates
+| Step | What it looks like |
+| --- | --- |
+| **Scope** | Question: DynamoDB or RDS PostgreSQL for a user profile service? Constraints: 10k+ concurrent users, sub-100 ms responses, reasonable cost. Success: a clear recommendation with pros, cons and cost estimates. |
+| **Explore** | AWS documentation for both services, performance talks from AWS re:Invent, community discussions of NoSQL versus SQL trade-offs, case studies from similar companies. |
+| **Analyze** | DynamoDB scales horizontally with little operational work, but queries are limited to the access patterns the keys and indexes were designed for. RDS is more familiar and handles complex queries, but carries more operational overhead. Either can meet the performance requirement with proper design. |
+| **Record** | A comparison matrix of features, cost and operational complexity. The key decision factors and assumptions. Remaining questions about data access patterns. |
+| **Cross-reference** | Check the cost estimates with the AWS Pricing Calculator. Confirm with the team how complex the queries need to be. Review similar decisions other teams have made. |
+| **Hypothesize** | Hypothesis: DynamoDB suits a read-heavy service with simple key lookups. Test: prototype both with sample data. Measure: latency, cost and development velocity. |
 
-### Explore (E)
-- AWS documentation for both services
-- Performance benchmarks from AWS re:Invent talks
-- Community discussions about NoSQL vs SQL trade-offs
-- Case studies from similar companies
+## Pitfalls
 
-### Analyze (A)
-- DynamoDB: Better for scale, higher cost per operation, limited query flexibility
-- RDS: More familiar, better for complex queries, requires more operational overhead
-- Both can meet performance requirements with proper design
+- **Confirmation bias.** Do not only look for sources that agree with what you already believe. Seek out contrary views and edge cases.
+- **Outdated information.** Cloud services change quickly. Check publication dates and prefer recent sources, especially for performance and pricing.
+- **Over-engineering.** Do not chase theoretical perfection. Good enough is often good enough.
+- **Analysis paralysis.** Time-box each research phase, and decide with incomplete information when you have to.
 
-### Record (R)
-- Created comparison matrix with features, costs, operational complexity
-- Documented key decision factors and assumptions
-- Listed remaining questions about data access patterns
+## Tools
 
-### Cross-Reference (C)
-- Validated performance claims with AWS calculator
-- Checked with team about query complexity requirements
-- Reviewed similar decisions made by other teams
+**Documentation and search**
 
-### Hypothesize (H)
-- Hypothesis: DynamoDB will be better for our read-heavy, simple query patterns
-- Test: Build prototype with both options using sample data
-- Measure: Compare latency, cost, and development velocity
+- AWS documentation: comprehensive but sometimes dense.
+- Google Cloud documentation: often more example-heavy.
+- GitHub: real implementations and real issues.
+- Stack Overflow: practical problems and solutions.
 
-## Common Research Pitfalls to Avoid
+**Staying current**
 
-### 1. **Confirmation Bias**
-- Don't just look for sources that confirm what you already believe
-- Actively seek out contrarian viewpoints and edge cases
+- AWS What's New for service updates.
+- Cloud provider blogs for deep dives and best practices.
+- X and LinkedIn for quick updates from practitioners.
+- Conferences: AWS re:Invent, Google Cloud Next, KubeCon.
 
-### 2. **Outdated Information**
-- Cloud services evolve rapidly - always check publication dates
-- Prefer recent sources, especially for performance and pricing data
+**Organization**
 
-### 3. **Over-Engineering**
-- Don't get lost in theoretical perfection
-- Sometimes "good enough" is actually good enough
+- Notion or Obsidian for a personal knowledge base.
+- A bookmarking tool for resources worth keeping.
+- A note-taking app to capture insights as you go.
 
-### 4. **Analysis Paralysis**
-- Set time limits for research phases
-- Make decisions with incomplete information when necessary
+## Getting better at it
 
-## Tools for Effective Research
+Research improves with practice:
 
-### Documentation and Search
-- **AWS Documentation**: Comprehensive but sometimes dense
-- **Google Cloud Docs**: Often more example-heavy
-- **GitHub**: Real-world implementations and issues
-- **Stack Overflow**: Practical problems and solutions
-
-### Staying Current
-- **AWS What's New**: Latest service updates
-- **Cloud provider blogs**: Deep dives and best practices
-- **Twitter/LinkedIn**: Quick updates from cloud experts
-- **Conferences**: re:Invent, Google Next, KubeCon
-
-### Organization
-- **Notion/Obsidian**: For building a personal knowledge base
-- **Bookmarking tools**: Save useful resources for later
-- **Note-taking apps**: Capture insights during research
-
-## Building Your Research Muscle
-
-Like any skill, research gets better with practice:
-
-1. **Start small**: Apply the framework to simple questions first
-2. **Share your process**: Teach others and get feedback
-3. **Build templates**: Create checklists for common research scenarios
-4. **Reflect and improve**: What worked well? What could be better?
-
-## Conclusion
-
-Effective research is a superpower for cloud engineers. By following a structured approach like the SEARCH framework, you can:
-
-- **Make better technical decisions** with confidence
-- **Solve problems faster** by knowing where to look
-- **Stay current** with rapidly evolving technology
-- **Build expertise** systematically over time
-
-The next time you're faced with a technical question or decision, try applying this framework. You might be surprised at how much more efficient and thorough your research becomes.
-
----
-
-*What research methodologies have worked well for you? Share your thoughts and experiences in our [Discord community](https://discord.gg/7gzZMAPuGr)!*
+1. **Start small.** Apply the framework to simple questions first.
+2. **Share your process.** Teach others and get feedback.
+3. **Build templates.** Keep checklists for the research you do repeatedly.
+4. **Reflect.** What worked, and what would you do differently?
