@@ -22,7 +22,7 @@ const groups = media.map((m) => {
 
     <div class="hero rise">
       {site.headshot ? (
-        <img class="face" src={site.headshot} alt="" width="72" height="72" />
+        <img class="face" src={site.headshot} alt={`Portrait of ${site.name}`} width="96" height="96" />
       ) : (
         <div class="face empty" title="Headshot placeholder" aria-hidden="true"></div>
       )}
@@ -30,17 +30,21 @@ const groups = media.map((m) => {
       <p class="role">{site.label}</p>
       <div class="bio">{site.bio.map((p) => <p>{p}</p>)}</div>
 
-      <ul class="chips">
-        {links.map((l) => (
-          <li>{l.href
-            ? <a href={l.href} rel="me"><Icon name={l.label} />{l.label}</a>
-            : <span class="pending" title={l.todo}><Icon name={l.label} />{l.label}</span>}</li>
-        ))}
-        <li><a href={`mailto:${site.email}`}><Icon name="Email" />Email</a></li>
-        <li>{site.resume
-          ? <a href={site.resume}><Icon name="Résumé" />Résumé</a>
-          : <span class="pending" title="add the résumé PDF"><Icon name="Résumé" />Résumé</span>}</li>
-      </ul>
+      <div class="reach">
+        <ul class="social">
+          {links.map((l) => (
+            <li>{l.href
+              ? <a href={l.href} rel="me" aria-label={l.label} title={l.label}><Icon name={l.label} /></a>
+              : <span class="pending" role="img" aria-label={`${l.label} (not added yet)`} title={`${l.label}: ${l.todo}`}><Icon name={l.label} /></span>}</li>
+          ))}
+        </ul>
+        <ul class="chips">
+          <li><a href={`mailto:${site.email}`}><Icon name="Email" />Email</a></li>
+          <li>{site.resume
+            ? <a href={site.resume}><Icon name="Résumé" />Résumé</a>
+            : <span class="pending" title="add the résumé PDF"><Icon name="Résumé" />Résumé</span>}</li>
+        </ul>
+      </div>
     </div>
 
     <div class="sub"><h3>Experience</h3><Rows items={experience} /></div>
@@ -91,7 +95,7 @@ const groups = media.map((m) => {
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .about { margin-top: 0; }
 
-  .face { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; margin-bottom: 1.75rem; }
+  .face { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; display: block; margin-bottom: 1.75rem; }
   .face.empty { border: 1px dashed var(--faint); background: var(--hover); }
   .name { font-size: clamp(2.5rem, 8vw, 3.5rem); line-height: 1; letter-spacing: -0.05em; font-weight: 600; margin: 0; }
   .role { margin: 0.75rem 0 0; color: var(--muted); font-size: 1.125rem; letter-spacing: -0.01em; }
@@ -99,7 +103,13 @@ const groups = media.map((m) => {
   .bio p { margin: 0 0 0.5rem; font-size: 1.125rem; line-height: 1.5; letter-spacing: -0.01em; }
   .bio p + p { color: var(--muted); }
 
-  ul.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 2rem 0 0; padding: 0; }
+  .reach { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 2rem; }
+  ul.social { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0 0 -0.55rem; padding: 0; }
+  ul.social li > * { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; color: var(--muted); transition: color 0.15s, background 0.15s; }
+  ul.social a:hover { color: var(--fg); background: var(--hover); }
+  ul.social :global(.icon) { width: 1.15rem; height: 1.15rem; }
+  ul.social .pending { color: var(--faint); opacity: 0.55; cursor: help; outline: 1px dashed var(--faint); outline-offset: -5px; }
+  ul.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; }
   ul.chips li > * { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s, background 0.15s; }
   ul.chips :global(.icon) { width: 0.9rem; height: 0.9rem; flex: none; }
   ul.chips a:hover { border-color: var(--faint); background: var(--hover); }

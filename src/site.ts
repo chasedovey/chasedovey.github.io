@@ -15,8 +15,7 @@ export const site = {
     'I work on AI agents: how they are built, how they fail, and how to make them safe to run. Based in Houston, Texas.',
   ],
 
-  // PLACEHOLDER: headshot at public/chase-dovey.jpg, then set this to '/chase-dovey.jpg'.
-  headshot: '',
+  headshot: '/chase-dovey.jpg',
 
   substack: 'https://cdovey.substack.com',
   subscribePitch: 'One email when I publish something new.',

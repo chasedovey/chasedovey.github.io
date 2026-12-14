@@ -17,7 +17,6 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 - [ ] Substack address: the site uses `cdovey.substack.com`. Your Substack profile is already `@chasedovey`; consider changing the publication address to match, then update `substack` in `src/site.ts`.
 - [ ] YouTube and Google Scholar links (`links`)
-- [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
 - [ ] Review the 24 imported articles. Five were left out as drafts or announcements: see the list below.
 - [ ] The three articles imported from Medium include images from the original posts; check you have the right to reuse each one.
