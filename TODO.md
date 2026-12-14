@@ -4,8 +4,8 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## Facts to confirm
 
-- [ ] Microsoft title: the old résumé says "Senior Context Developer". Confirm it is not a typo for "Content".
-- [ ] "20.8M minutes viewed": taken from the old résumé; could not be checked against a public source.
+- [ ] Microsoft title: left off the site. The old résumé says "Senior Context Developer"; confirm the wording, then add it to `timeline`.
+- [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
 - [ ] Draft intro line, proof points, "Currently" list and both bios.
 - [ ] Software selection (HarnessGateway, TinyClaw, nanollama): confirm these are the right three.
 - [ ] Services name shown as "O'Dovey".

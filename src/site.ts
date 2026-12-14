@@ -12,9 +12,9 @@ export const site = {
   // DRAFT: one topic-neutral line.
   intro: 'I take new technology apart, build with it, and teach what I learn.',
 
-  // Specifics only. Sources: public résumé; course count confirmed on Pluralsight.
+  // Only claims a visitor can check. Course count is on the Pluralsight author page.
   proof: [
-    'Nine Azure certification courses, 20.8M minutes viewed',
+    'Nine Azure certification courses on Pluralsight',
     'Founder of AverageJoesLab, O’Dovey and HarnessGateway',
     'Forward deployed AI architect at HiddenLayer',
   ],
@@ -57,7 +57,7 @@ export const currently = [
   },
   {
     name: 'HiddenLayer',
-    text: 'Securing agentic systems for enterprise customers.',
+    text: 'Forward deployed AI architect.',
   },
 ];
 
@@ -105,13 +105,13 @@ export const software = [
   {
     meta: '2026',
     name: 'TinyClaw',
-    text: 'A full AI agent platform in about 11,000 lines of TypeScript.',
+    text: 'An AI agent platform in TypeScript.',
     href: 'https://github.com/chasedovey/tinyclaw',
   },
   {
     meta: '2026',
     name: 'nanollama',
-    text: 'An LLM inference engine in about 1,400 lines of Python, built to teach.',
+    text: 'An LLM inference engine in Python, built to teach.',
     href: 'https://github.com/chasedovey/nanollama',
   },
 ];
@@ -137,24 +137,25 @@ export const organizations = [
   },
 ];
 
-// Source: public résumé. Titles are as written there.
+// Employer, title and years only. Source: public résumé.
+// Microsoft has no title until it is confirmed (the résumé says "Senior Context Developer").
 export const timeline = [
-  { meta: '2025–', name: 'HiddenLayer', text: 'Forward deployed AI architect. Securing and red teaming agentic systems.' },
-  { meta: '2025–', name: 'AverageJoesLab and O’Dovey', text: 'Founded both: one for open research, one for client work.' },
-  { meta: '2024–25', name: 'Microsoft', text: 'Senior context developer. Built an agentic authoring system and evaluations for Azure Copilot.' },
-  { meta: '2021–24', name: 'CBTS', text: 'Principal cloud architect. Delivered 13 enterprise cloud and AI projects on Azure and AWS.' },
-  { meta: '2019–24', name: 'Linux Academy, A Cloud Guru, Pluralsight', text: 'Training architect. Wrote nine Azure courses and more than 50 hands-on labs.' },
-  { meta: '2018–19', name: 'Endurance International Group', text: 'Systems administrator for shared and dedicated hosting.' },
+  { meta: '2025–', name: 'HiddenLayer', text: 'Forward deployed AI architect.' },
+  { meta: '2025–', name: 'AverageJoesLab and O’Dovey', text: 'Founder.' },
+  { meta: '2024–25', name: 'Microsoft' },
+  { meta: '2021–24', name: 'CBTS', text: 'Principal cloud architect.' },
+  { meta: '2019–24', name: 'Linux Academy, A Cloud Guru, Pluralsight', text: 'Training architect. Wrote nine Azure courses.' },
+  { meta: '2018–19', name: 'Endurance International Group', text: 'Systems administrator.' },
 ];
 
 // DRAFT: third person, for publishers, organisers and press.
 export const bio = {
   short:
-    'Chase Dovey is a researcher, engineer and teacher based in Houston, Texas. He founded AverageJoesLab, an open research lab, and O’Dovey, a professional services firm, and works on securing agentic AI systems at HiddenLayer.',
+    'Chase Dovey is a researcher, engineer and teacher based in Houston, Texas. He founded AverageJoesLab, an open research lab, and O’Dovey, a professional services firm, and is a forward deployed AI architect at HiddenLayer.',
   long: [
     'Chase Dovey is a researcher, engineer and teacher based in Houston, Texas. He takes new technology apart, builds with it, and teaches what he learns in the open.',
-    'He is the founder of AverageJoesLab, an open research lab, and O’Dovey, a professional services firm. He created cAIge, a free certification for AI guardrail engineers, and HarnessGateway, infrastructure for running AI agents. At HiddenLayer he secures agentic systems for enterprise customers.',
-    'Before that he spent a decade in cloud architecture and education, including roles at Microsoft and CBTS, and wrote nine Azure certification courses for Linux Academy, A Cloud Guru and Pluralsight.',
+    'He is the founder of AverageJoesLab, an open research lab, and O’Dovey, a professional services firm. He created cAIge, a free certification for AI guardrail engineers, and HarnessGateway, infrastructure for running AI agents. He is a forward deployed AI architect at HiddenLayer.',
+    'Before that he worked in cloud architecture and education, including roles at Microsoft and CBTS, and wrote nine Azure certification courses for Linux Academy, A Cloud Guru and Pluralsight.',
   ],
 };
 
