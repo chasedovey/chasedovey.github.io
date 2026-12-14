@@ -1,63 +1,60 @@
 ---
 title: "Agent Memory Architectures"
-description: "An agent whose only memory is the context window restarts from near-zero every time it compacts. Here is how to give agents memory that lasts: working, episodic, and semantic memory, write-time fact extraction, and hybrid retrieval, plus the failure modes that break naive RAG-as-memory."
+description: "How to give an agent memory that outlasts the context window: working, episodic and semantic memory, write-time fact extraction, and hybrid retrieval."
 date: 2026-06-05
-source: "cdovey.dev"
 ---
-## Introduction
+In [Anatomy of an Agent Loop](/writing/anatomy-of-an-agent-loop/) I said an agent's state is just its message history: the conversation array is the memory. That is also the problem. The context window is finite, every API call resends the whole history, and when you compact or truncate to fit, the agent forgets. An agent whose only memory is the context window is sharp within a session and blank across sessions.
 
-In [Anatomy of an Agent Loop](/writing/anatomy-of-an-agent-loop/) I made the point that an agent's state is just its message history. The conversation array is the memory. That is true, and it is also the problem. The context window is finite, every API call resends the whole thing, and the moment you compact or truncate to fit, the agent forgets. An agent whose only memory is the context window is an agent with anterograde amnesia. It is sharp within a session and blank across them.
-
-Most of my work on agent runtimes ends up being memory work, because memory is what separates a demo from a system you can actually live with. This post is about giving an agent memory that survives compaction, restarts, and the passage of time, without poisoning its context or drowning it in stale facts.
+Most of my work on agent runtimes ends up being memory work. The goal is memory that survives compaction, restarts, and time, without polluting the context or filling it with stale facts.
 
 ## Three Kinds of Memory
 
-Borrowing loosely from cognitive science, it helps to split agent memory into three distinct systems with different lifetimes and access patterns:
+Borrowing loosely from cognitive science, I split agent memory into three systems with different lifetimes and access patterns:
 
 | Type | Holds | Lifetime | Analogy |
 |------|-------|----------|---------|
-| Working memory | The current task's active context | This turn | What you are thinking about right now |
+| Working memory | The current task's active context | The current session, until compaction | What you are thinking about right now |
 | Episodic memory | A log of events and interactions | Long term, time-stamped | Remembering what happened last Tuesday |
 | Semantic memory | Distilled, durable facts | Long term, deduplicated | Knowing your colleague prefers Python |
 
-Naive implementations collapse all three into "stuff everything into a vector database and retrieve the top-k." That conflates a log of events with a set of facts, and it shows. The architecture works better when each system has its own write path, its own retrieval, and its own eviction policy.
+Naive implementations collapse all three into "put everything in a vector database and retrieve the top-k." That conflates a log of events with a set of facts. The architecture works better when each system has its own write path, retrieval, and eviction policy.
 
 ## Working Memory: the Context Window Is a Budget
 
-Working memory is the context window, and the only honest way to manage it is as a budget. Every token spent on history is a token not available for reasoning, and most models degrade when the relevant fact is buried in the middle of a long context. So the goal is not "fit as much as possible," it is "keep the most relevant tokens and evict the rest."
+Working memory is the context window, and it should be managed as a budget. Every token spent on history is a token not available for the task, and models tend to recall a fact less reliably when it is buried in the middle of a long context. The goal is to keep the most relevant tokens and evict the rest, not to fit as much as possible.
 
 Three strategies, usually combined:
 
 - **Sliding window.** Keep the last N turns verbatim. Simple, but it forgets the start of a long task.
-- **Compaction.** When the history approaches the limit, summarize older turns into a compact synopsis and replace them. This preserves continuity at the cost of detail.
-- **Externalization.** Move detail out of the window into episodic or semantic memory, and pull it back in on demand via retrieval. The window holds pointers and summaries; the stores hold the full record.
+- **Compaction.** When the history approaches the limit, replace older turns with a summary. This preserves continuity at the cost of detail.
+- **Externalization.** Move detail out of the window into episodic or semantic memory, and pull it back on demand through retrieval. The window holds pointers and summaries. The stores hold the full record.
 
-The key design move is that compaction should not be lossy in a vacuum. Before you summarize older turns away, extract anything durable from them into long-term memory. Compaction and the write path to memory are the same event.
+Before you summarize older turns away, extract anything durable from them into long-term memory. Compaction and the write path to memory are the same event.
 
 ## Episodic Memory: Remembering What Happened
 
-Episodic memory is an append-only log of events: messages, tool calls, decisions, outcomes. Each episode is stored with metadata that makes it retrievable later: a timestamp, the session, the actors, and an embedding of the content for semantic search.
+Episodic memory is an append-only log of events: messages, tool calls, decisions, outcomes. Each episode is stored with a timestamp, the session, the actors, and an embedding of the content for similarity search.
 
-The retrieval question for episodic memory is "what past events are relevant to what I am doing now." That is rarely pure semantic similarity. Recency matters, and so does frequency. A useful episodic scorer blends them:
+The retrieval question is "which past events are relevant to what I am doing now." That is rarely pure semantic similarity. Recency matters too, so a useful episodic scorer blends them:
 
 ```python
 def episodic_score(query_emb, episode):
     similarity = cosine(query_emb, episode.embedding)   # relevance
-    recency = decay(now() - episode.timestamp)          # newer ranks higher
+    recency = decay(now() - episode.timestamp)          # in (0, 1], newer is higher
     return 0.7 * similarity + 0.3 * recency
 ```
 
-Pure similarity will happily surface a perfectly relevant event from a year ago while ignoring what happened five minutes back. A recency term fixes that. The weights are not sacred; the point is that "relevant" for an event log is a function of content and time, not content alone.
+Here `decay` is any function that falls from 1 toward 0 with age, such as an exponential with a chosen half-life. Pure similarity will surface a relevant event from a year ago and ignore what happened five minutes back. The recency term fixes that. The weights are not sacred. The point is that relevance for an event log is a function of content and time.
 
 ## Semantic Memory: Distilling Facts
 
-Episodic memory remembers that a conversation happened. Semantic memory remembers what was true. "The user's production database is Postgres 15" is a fact. It should not require re-reading the conversation where it was mentioned, and it should not be one of fifty near-duplicate chunks competing in a retrieval.
+Episodic memory remembers that a conversation happened. Semantic memory remembers what was true. "The user's production database is Postgres 15" is a fact. Using it should not require re-reading the conversation where it was mentioned, and it should not be one of fifty near-duplicate chunks competing in retrieval.
 
-The important architectural decision here is write-time versus read-time extraction.
+The main architectural decision is when to extract.
 
-**Read-time extraction** stores raw text and figures out the facts at retrieval, usually by dumping retrieved chunks into the model and hoping it synthesizes. It is cheap to write and expensive and imprecise to read.
+**Read-time extraction** stores raw text and works out the facts at retrieval, usually by passing retrieved chunks to the model and letting it synthesize. It is cheap to write, and expensive and imprecise to read.
 
-**Write-time extraction** runs a small extraction step when information arrives, pulling structured facts out of the raw text and storing those facts directly. It costs a model call on the write path and pays off on every read.
+**Write-time extraction** runs a small extraction step when information arrives, pulls structured facts out of the raw text, and stores those. It costs a model call on the write path and pays off on every read.
 
 ```mermaid
 graph LR
@@ -70,31 +67,32 @@ graph LR
     UPDATE --> SEM
 ```
 
-I favor write-time extraction in the systems I build, because precision at read time is what makes memory feel reliable instead of noisy. The extraction step is also where you handle the hard part: deduplication and contradiction. When a new fact arrives, you check it against what you already know. If it is new, store it. If it duplicates an existing fact, drop it. If it contradicts one, supersede the old version and keep provenance. Without this, "memory" becomes an ever-growing pile of overlapping, occasionally contradictory chunks, which is worse than no memory at all.
+I favor write-time extraction, because precision at read time is what makes memory reliable instead of noisy. The extraction step is also where you handle the hard part, deduplication and contradiction. Check each new fact against what you already know. If it is new, store it. If it duplicates an existing fact, drop it. If it contradicts one, supersede the old version and keep provenance. Without this, memory becomes a growing pile of overlapping, sometimes contradictory chunks, which is worse than no memory.
 
 ## Retrieval: Hybrid Search
 
-Both episodic and semantic stores need retrieval, and neither vector search nor keyword search is sufficient alone. Vector search captures meaning but misses exact tokens. A query for a specific error code, a file path, or a function name often does better with keyword search, because the embedding blurs the very specificity you need.
+Both stores need retrieval, and neither vector search nor keyword search is enough alone. Vector search captures meaning but can miss exact tokens. A query for a specific error code, file path, or function name often does better with keyword search, because the embedding blurs the specificity you need.
 
-The answer is hybrid: run both and merge with weighted scoring.
+So run both and merge the scores with weights:
 
 ```python
 # Hybrid: semantic similarity plus lexical BM25.
-# BM25 is unbounded and cosine is not, so normalize BM25 across the
-# candidate set first; otherwise the weights are meaningless.
+# BM25 scores are unbounded and cosine similarity is bounded, so min-max
+# normalize BM25 across the candidate set first; otherwise the weights
+# are meaningless.
 COSINE_WEIGHT = 0.7
 BM25_WEIGHT = 0.3
 bm25_norm = (bm25_score - bm25_min) / (bm25_max - bm25_min + 1e-9)
 score = COSINE_WEIGHT * cosine_sim + BM25_WEIGHT * bm25_norm
 ```
 
-If you would rather not tune score scales at all, reciprocal rank fusion merges the two result lists by rank instead of score (`1 / (k + rank)` summed across lists), which sidesteps the problem entirely.
+If you would rather not tune score scales, reciprocal rank fusion merges the two result lists by rank instead of score: each document scores the sum of `1 / (k + rank)` over the lists it appears in, with `k` a constant (60 is the usual default).
 
-BM25 handles "find where I mentioned the database password." Cosine similarity handles "what did we discuss about authentication." Real queries are a mix, and the blend covers both. For high-stakes retrieval you can add a reranking pass over the merged candidates, at the cost of latency. That is a deliberate tradeoff: rerank when precision matters more than speed, skip it when it does not.
+BM25 handles "find where I mentioned the database password." Cosine similarity handles "what did we discuss about authentication." Real queries are a mix. For high-stakes retrieval you can add a reranking pass over the merged candidates, at the cost of latency. Rerank when precision matters more than speed.
 
 ## The Write Path and the Read Path
 
-The cleanest way to think about agent memory is as two distinct pipelines.
+Agent memory is two pipelines.
 
 ```mermaid
 graph TD
@@ -111,42 +109,26 @@ graph TD
     end
 ```
 
-The write path runs when information arrives or when the window compacts. The read path runs when the agent needs context. Keeping them separate is what lets you tune precision on the read side without bloating the write side, and bound growth on the write side without starving retrieval.
+The write path runs when information arrives or when the window compacts. The read path runs when the agent needs context. Keeping them separate lets you tune precision on the read side without bloating the write side, and bound growth on the write side without starving retrieval.
 
 ## Failure Modes
 
-Memory systems fail in specific, recognizable ways. Knowing them is half of designing against them.
-
-- **Stale facts.** A fact was true and no longer is. Without contradiction handling and supersession, the agent confidently acts on outdated information.
-- **Context pollution.** Retrieval pulls in loosely related memories that crowd out the actual task. More retrieved context is not better; irrelevant context actively hurts.
-- **Unbounded growth.** Every interaction adds episodes and facts forever. Without eviction and deduplication, retrieval slows and quality drops as the signal-to-noise ratio falls.
-- **Retrieval misses.** The right memory exists but the query does not surface it. This is usually a hybrid-search problem, a keyword the embedding blurred away.
+- **Stale facts.** A fact was true and no longer is. Without supersession, the agent acts confidently on outdated information.
+- **Context pollution.** Retrieval pulls in loosely related memories that crowd out the task. Irrelevant context actively hurts.
+- **Unbounded growth.** Every interaction adds episodes and facts. Without eviction and deduplication, retrieval slows and quality drops as the signal-to-noise ratio falls.
+- **Retrieval misses.** The right memory exists but the query does not surface it. Often the cause is a keyword the embedding blurred away, which hybrid search fixes.
 - **Contradiction.** Two stored facts disagree and retrieval returns both, leaving the model to guess. Resolve at write time, not read time.
 
 ## Design Principles
 
-A few rules I keep coming back to:
+**Separate the three memory systems.** Collapsing working, episodic, and semantic memory into one vector store is the root cause of most "my agent's memory is noisy" complaints.
 
-**Separate the three memory systems.** Working, episodic, and semantic have different lifetimes and access patterns. Collapsing them into one vector store is the root cause of most "my agent's memory is noisy" complaints.
+**Extract at write time.** Pay once on write to get precision on every read. Do deduplication and contradiction resolution there too.
 
-**Extract at write time.** Pay the cost once on write to get precision on every read. Do deduplication and contradiction resolution there too.
+**Make retrieval hybrid.** Exact tokens and fuzzy meaning are both real query types.
 
-**Make retrieval hybrid.** Combine lexical and semantic search. Exact tokens and fuzzy meaning are both real query types.
+**Treat the context window as a budget.** Inject the smallest set of high-relevance memories, not the largest.
 
-**Treat the context window as a budget.** Inject the smallest set of high-relevance memories, not the largest. Relevance beats volume.
+**Bound growth deliberately.** Eviction, deduplication, and supersession are features, not afterthoughts. Stale facts, contradictions, and irrelevant retrieved context can leave an agent worse off than having no memory.
 
-**Bound growth deliberately.** Eviction, deduplication, and supersession are features, not afterthoughts. Memory that only grows eventually only hurts.
-
-## Key Takeaways
-
-**The context window is short-term memory, and it overflows.** Real memory is what survives compaction. If your agent forgets across sessions, it has no memory architecture, just a buffer.
-
-**Three systems, not one.** Working memory is the active budget, episodic memory is a time-stamped event log, semantic memory is a deduplicated fact store. Each needs its own write path, retrieval, and eviction.
-
-**Write-time extraction is the high-leverage choice.** It moves the hard work, distilling and deduplicating facts, to the write path, where it pays off on every subsequent read.
-
-**Hybrid retrieval beats either half alone.** BM25 for exact tokens, embeddings for meaning, merged with weights. Real queries need both.
-
-**Most memory failures are growth and pollution.** Stale facts, contradictions, and irrelevant retrieved context degrade an agent faster than having no memory at all. Design eviction and contradiction handling in from the start.
-
-Memory is the difference between an agent that is brilliant for one session and an agent that gets better the longer you work with it. The architecture, not the model, is what decides which one you have.
+The architecture, more than the model, decides whether an agent is useful for one session or improves the longer you work with it.
