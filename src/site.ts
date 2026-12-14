@@ -15,8 +15,9 @@ export const site = {
   substack: 'https://cdovey.substack.com',
   subscribePitch: 'One email when I publish something new.',
 
-  // PLACEHOLDER: path to the résumé PDF in public/, e.g. '/chase-dovey-resume.pdf'
-  resume: '',
+  location: 'Houston, Texas',
+  resume: '/resume/',
+  resumePdf: '/chase-dovey-resume.pdf', // regenerate with `npm run resume` after changing the résumé
 };
 
 export const links = [
@@ -34,15 +35,40 @@ export const links = [
 
 // Format: title (bold), organization, one line. Wording agreed with Chase line by line.
 export const experience = [
-  { meta: '2026–', name: 'Founder', text: 'HarnessGateway', detail: 'Build the gateway that runs any agent harness behind one API, sandboxed by default.', href: 'https://github.com/HarnessGateway' },
-  { meta: '2025–', name: 'Forward Deployed AI Architect/Engineer', text: 'HiddenLayer', detail: 'Embed within enterprise customers to secure their agents from model supply chain to runtime.' },
-  { meta: '2025–', name: 'Founder & Researcher', text: 'AverageJoesLab', detail: 'Research AI with a focus on cognitive architectures for agent harnesses.', href: 'https://averagejoeslab.com' },
-  { meta: '2025–', name: 'Founder & Forward Deployed Engineer', text: 'O’Dovey', detail: 'Build and deploy agents for organizations, train their teams to run them, and develop in-house FDE talent.', href: 'https://odovey.com' },
-  { meta: '2024–25', name: 'Senior Context Developer', text: 'Microsoft', detail: 'Built agentic authoring and evaluation systems for Microsoft Learn and Azure Copilot.' },
-  { meta: '2021–24', name: 'Principal Cloud Architect', text: 'CBTS', detail: 'Built and led professional services delivering cloud and AI solutions to enterprise customers.' },
-  { meta: '2019–24', name: 'Training Architect', text: 'Linux Academy, A Cloud Guru, Pluralsight', detail: 'Created the flagship Azure certification curriculum, spanning courses, hands-on labs, and exam preparation, across three platforms and two acquisitions.' },
-  { meta: '2018–19', name: 'Jr. Systems Administrator', text: 'Endurance International Group', detail: 'Kept hosting infrastructure running around the clock.' },
+  { meta: '2026–', dates: '2026 \u2013 Present', name: 'Founder', text: 'HarnessGateway', detail: 'Build the gateway that runs any agent harness behind one API, sandboxed by default.', href: 'https://github.com/HarnessGateway' },
+  { meta: '2025–', dates: 'Oct 2025 \u2013 Present', name: 'Forward Deployed AI Architect/Engineer', text: 'HiddenLayer', detail: 'Embed within enterprise customers to secure their agents from model supply chain to runtime.' },
+  { meta: '2025–', dates: 'Jul 2025 \u2013 Present', name: 'Founder & Researcher', text: 'AverageJoesLab', detail: 'Research AI with a focus on cognitive architectures for agent harnesses.', href: 'https://averagejoeslab.com' },
+  { meta: '2025–', dates: 'Jun 2025 \u2013 Present', name: 'Founder & Forward Deployed Engineer', text: 'O’Dovey', detail: 'Build and deploy agents for organizations, train their teams to run them, and develop in-house FDE talent.', href: 'https://odovey.com' },
+  { meta: '2024–25', dates: 'Aug 2024 \u2013 Oct 2025', name: 'Senior Context Developer', text: 'Microsoft', detail: 'Built agentic authoring and evaluation systems for Microsoft Learn and Azure Copilot.' },
+  { meta: '2021–24', dates: 'Sep 2021 \u2013 Jul 2024', name: 'Principal Cloud Architect', text: 'CBTS', detail: 'Built and led professional services delivering cloud and AI solutions to enterprise customers.' },
+  { meta: '2019–24', dates: 'Jun 2019 \u2013 Aug 2024', name: 'Training Architect', text: 'Linux Academy, A Cloud Guru, Pluralsight', detail: 'Created the flagship Azure certification curriculum, spanning courses, hands-on labs, and exam preparation, across three platforms and two acquisitions.' },
+  { meta: '2018–19', dates: 'Sep 2018 \u2013 Jun 2019', name: 'Jr. Systems Administrator', text: 'Endurance International Group', detail: 'Kept hosting infrastructure running around the clock.' },
 ];
+
+// RÉSUMÉ: the parts that appear on /resume/ but not on the home page.
+// Experience above and the featured works below are reused there, so they cannot drift apart.
+export const resume = {
+  // DRAFT summary.
+  summary:
+    'Builder, researcher and educator. Build and secure AI agents for enterprises, research cognitive architectures for agent harnesses, and teach through courses and writing. Founder of AverageJoesLab, O\u2019Dovey and HarnessGateway, and author of nine Azure certification courses.',
+  // Source: previous résumé.
+  certifications: [
+    { issuer: 'Microsoft', items: ['Azure Solutions Architect Expert', 'Azure Administrator Associate', 'Azure Security Engineer Associate', 'Azure Network Engineer Associate', 'Azure AI Fundamentals', 'Azure Fundamentals', 'Microsoft Certified Trainer'] },
+    { issuer: 'AWS', items: ['Solutions Architect Associate', 'Cloud Practitioner'] },
+    { issuer: 'CompTIA', items: ['CySA+', 'Security+', 'Security Analytics Professional (CSAP)'] },
+    { issuer: 'Other', items: ['PCEP \u2013 Certified Entry-Level Python Programmer', 'Linux Essentials (LPI)'] },
+  ],
+  skills: [
+    { area: 'AI and agents', items: 'Agentic systems, agent orchestration, tool use, sandboxing, RAG, memory, evaluation, LLMs, foundation models' },
+    { area: 'AI security', items: 'Prompt-injection defense, red teaming, guardrails, runtime protection, supply chain security, model gateways, threat modeling' },
+    { area: 'Engineering', items: 'Python, TypeScript, Go, Next.js, React, Node.js, distributed systems' },
+    { area: 'Cloud and DevOps', items: 'Azure, AWS, Kubernetes, Docker, Terraform, CI/CD, observability' },
+    { area: 'Leadership', items: 'Technical strategy, architecture, mentoring, technical writing, executive communication' },
+  ],
+  volunteer: [
+    { dates: 'Aug 2025 \u2013 Present', name: 'Robotics Mentor', text: 'The Awty International School', detail: 'Mentor students in programming and electrical engineering for the FIRST Robotics Competition.' },
+  ],
+};
 
 // WORKS
 // Six types in three media. Written: Paper, Book, Article. Spoken: Audio, Video. Built: Repo.

@@ -1,0 +1,116 @@
+---
+import Base from '../layouts/Base.astro';
+import { site, links, experience, resume } from '../site';
+import { getWorks, featuredWorks } from '../works';
+
+const picks = featuredWorks(await getWorks());
+const abs = (href) => (href?.startsWith('/') ? site.url + href : href);
+const show = (href) => abs(href)?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+const contact = [
+  { label: site.email, href: `mailto:${site.email}` },
+  { label: show(site.url), href: site.url },
+  ...links.filter((l) => ['LinkedIn', 'GitHub'].includes(l.label) && l.href).map((l) => ({ label: show(l.href), href: l.href })),
+];
+---
+<Base title="Résumé" description={`Résumé of ${site.name}: ${site.headline}.`}>
+  <article class="resume">
+    <header>
+      <h1>{site.name}</h1>
+      <p class="headline">{site.headline}</p>
+      <p class="contact">
+        <span>{site.location}</span>
+        {contact.map((c) => <a href={c.href}>{c.label}</a>)}
+      </p>
+      <p class="actions"><a class="pdf" href={site.resumePdf} download>Download PDF</a></p>
+    </header>
+
+    <section>
+      <h2>Summary</h2>
+      <p>{resume.summary}</p>
+    </section>
+
+    <section>
+      <h2>Experience</h2>
+      {experience.map((e) => (
+        <div class="entry">
+          <p class="line"><span><strong>{e.name}</strong> · {e.text}</span><span class="dates">{e.dates}</span></p>
+          <p class="detail">{e.detail}</p>
+        </div>
+      ))}
+    </section>
+
+    <section>
+      <h2>Selected works</h2>
+      {picks.map((w) => (
+        <div class="entry">
+          <p class="line"><span><strong>{w.title}</strong>{w.text && <> · {w.text}</>}</span><span class="dates">{w.type}</span></p>
+          <p class="detail"><a href={abs(w.href)}>{show(w.href)}</a></p>
+        </div>
+      ))}
+      <p class="detail more">Everything else: <a href={site.url + '/#works'}>{show(site.url)}/#works</a></p>
+    </section>
+
+    <section>
+      <h2>Certifications</h2>
+      {resume.certifications.map((c) => (
+        <p class="pair"><strong>{c.issuer}</strong><span>{c.items.join(', ')}</span></p>
+      ))}
+    </section>
+
+    <section>
+      <h2>Skills</h2>
+      {resume.skills.map((s) => (
+        <p class="pair"><strong>{s.area}</strong><span>{s.items}</span></p>
+      ))}
+    </section>
+
+    <section>
+      <h2>Volunteer</h2>
+      {resume.volunteer.map((v) => (
+        <div class="entry">
+          <p class="line"><span><strong>{v.name}</strong> · {v.text}</span><span class="dates">{v.dates}</span></p>
+          <p class="detail">{v.detail}</p>
+        </div>
+      ))}
+    </section>
+  </article>
+</Base>
+
+<style>
+  .resume h1 { font-size: clamp(2.25rem, 7vw, 3rem); line-height: 1; letter-spacing: -0.05em; margin: 0; }
+  .headline { margin: 0.75rem 0 0; font-size: 1.125rem; color: var(--muted); letter-spacing: -0.01em; }
+  .contact { display: flex; flex-wrap: wrap; gap: 0.2rem 1.25rem; margin: 1.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+  .contact a:hover, .detail a:hover { color: var(--fg); }
+  .actions { margin: 1.5rem 0 0; }
+  .pdf { display: inline-block; padding: 0.35rem 0.85rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; background: var(--card); transition: border-color 0.15s; }
+  .pdf:hover { border-color: var(--faint); }
+
+  section { margin-top: 3rem; }
+  section > h2 { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: var(--muted); margin: 0 0 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+  section p { margin: 0; }
+  .entry { padding: 0.55rem 0; break-inside: avoid; }
+  .line { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .line strong { font-weight: 600; letter-spacing: -0.01em; }
+  .dates { font-family: var(--mono); font-size: 0.75rem; color: var(--faint); white-space: nowrap; }
+  .detail { color: var(--muted); font-size: 0.875rem; margin-top: 0.1rem; }
+  .more { margin-top: 0.75rem; }
+  .pair { display: grid; grid-template-columns: 8rem 1fr; gap: 0 1rem; padding: 0.35rem 0; font-size: 0.875rem; break-inside: avoid; }
+  .pair strong { font-weight: 500; }
+  .pair span { color: var(--muted); }
+  @media (max-width: 34rem) {
+    .line { flex-direction: column; gap: 0; }
+    .pair { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    :global(body > header), :global(footer), :global(.skip), :global(dialog), .actions { display: none !important; }
+    :global(html), :global(body) { background: #fff !important; color: #000 !important; font-size: 10.5pt; }
+    :global(main.wrap) { max-width: none; padding: 0 !important; min-height: 0; }
+    .resume { --fg: #000; --muted: #333; --faint: #555; --line: #bbb; }
+    .resume h1 { font-size: 24pt; }
+    .headline { font-size: 12pt; }
+    section { margin-top: 16pt; }
+    .entry { padding: 4pt 0; }
+    a { color: inherit; }
+  }
+</style>
