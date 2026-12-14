@@ -21,7 +21,6 @@ In `src/content/writing/every-agent-is-five-functions.md`, marked `draft: true`,
 - [ ] Confirm the line between decision making and control flow reads the way you mean it.
 - [ ] Confirm the plant example and the note that "decision making" claims nothing about awareness.
 - [ ] Confirm the account of earlier work: cybernetics, the textbook agent types, sense-plan-act, observe-orient-decide-act, and CoALA.
-- [ ] Decide whether to link the nineteen-harness deconstruction, which uses "model interface" where the essay says "decision making".
 - [ ] After approval: remove `draft: true`, set the date, and bring the existing "Harness Engineering" article and the notebook in line with the five names.
 
 ## Article review: for Chase to confirm

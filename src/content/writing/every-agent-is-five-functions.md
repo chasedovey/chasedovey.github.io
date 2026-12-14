@@ -126,7 +126,7 @@ Systems of several agents need no sixth function either. One agent's output is a
 
 ## What this is good for
 
-**Building.** You can build an agent one function at a time, and each step leaves you with something that runs. That is how I [teach it](https://github.com/averagejoeslab/harness-engineering-notebook): reach the model, let someone ask, let it act, close the loop, then give it context. The smallest complete harness I have written is [81 lines](https://github.com/averagejoeslab/quark).
+**Building.** You can build an agent one function at a time, and each step leaves you with something that runs. That is how I teach it: reach the model, let someone ask, let it act, close the loop, then give it context. A complete harness can be under a hundred lines of code.
 
 **Comparing.** Two agents with the same model can produce very different results, so a result belongs to the pair, not to the model. To learn why, hold four functions fixed and vary one. Without names for the parts, that experiment cannot even be described.
 
@@ -150,6 +150,4 @@ The claim is easy to test, which is the point of stating it this plainly.
 
 Find a component of any agent that has no home in the five and is not a production concern. Or find a system that everyone agrees is an agent and that lacks one of them.
 
-I have tried the first on nineteen agent harnesses, including Claude Code, Codex, and opencode, [reading six of them from source](https://github.com/averagejoeslab/building-agents/tree/main/paper). Every component I found had a home. That work uses "model interface" for the harness's side of decision making, which is the part of the function a harness actually contains.
-
-What that survey cannot show is which implementation of a function is better. The framework does not answer that. It makes the question askable.
+The framework does not say which implementation of a function is better. It makes the question askable.
