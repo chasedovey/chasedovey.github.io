@@ -15,11 +15,15 @@ A model on its own doesn't do anything. It runs inside a harness, which is every
 
 So people are asking for the harness to be reported alongside the score. In what terms, though? That paper breaks a harness into seven layers. [A study of eleven coding agents](https://arxiv.org/abs/2609.00006) breaks it into seven subsystems, and they aren't the same seven. [Another](https://arxiv.org/abs/2606.10106) says there are four things every harness needs. It's careful work, but the lists don't line up, and they all describe today's coding agents, which change every few months.
 
-That's the deeper problem. You can't compare two ways of building something until you agree on the job they're both doing. So we need to go a level lower, to what a system needs in order to have agency at all.
+That's the deeper problem. You can't compare two ways of building something until you agree on the job they're both doing.
 
-## The five
+## The five functional primitives
 
-An agent is a system that senses and acts toward a goal, and keeps doing it.
+Two terms first. What a part is for is its **function**. How it's built is its **mechanism**. A heart and a mechanical pump have the same function and different mechanisms, which is why a machine can stand in for your heart during surgery.
+
+And by agency I mean this: a system senses and acts toward a goal, and keeps doing it.
+
+For a system to have agency, it needs five functions.
 
 | Primitive | What it's for |
 |---|---|
@@ -33,23 +37,17 @@ An agent is a system that senses and acts toward a goal, and keeps doing it.
 
 Three of these need a note.
 
-Input is more than the outside world. An agent senses the world (exteroception), its own state (interoception), and its own actions (proprioception). When a model calls a tool and gets an answer back, that's the agent finding out what its own action did. Erich von Holst and Horst Mittelstaedt named that loop reafference in 1950.
+Input is more than the outside world. A system senses the world (exteroception), its own state (interoception), and its own actions (proprioception). When a model calls a tool and gets an answer back, that's the agent finding out what its own action did. Erich von Holst and Horst Mittelstaedt named that loop reafference in 1950.
 
 Decision making doesn't mean awareness. A thermostat comparing two numbers is deciding.
 
 Control flow isn't decision making. If an agent hits a step limit and gets shut off, the decision was to keep going and control flow said no.
 
-Take any one of the five away and what's left isn't an agent. Without input handling you have a music box. Without context assembly, a doorbell. Without decision making, a pipe. Without output handling, a thermometer. Without control flow, a calculator. [The four-element paper](https://arxiv.org/abs/2606.10106) uses the same test on the parts of a harness. I'm using it on agents in general.
+## Why these five
 
-## Function and mechanism
+**Each one is required.** Take any one away and the system no longer has agency. Without input handling you have a music box. Without context assembly, a doorbell. Without decision making, a pipe. Without output handling, a thermometer. Without control flow, a calculator.
 
-What a part is for is its function. How it's built is its mechanism. A heart and a mechanical pump have the same function and different mechanisms, which is why a machine can stand in for your heart during surgery.
-
-The five are functions. They don't change. Everything you choose when you build an agent is mechanism, and that's where all the difference between agents comes from.
-
-Memory is the best example. You can build context assembly dead simple: take the instructions and what the user typed, and hand both over. Or you can build it rich, with episodic, semantic, and procedural memory. Both are context assembly. Memory isn't a sixth primitive. It's a mechanism for the second one. Same with tools, which are a mechanism for output handling, and planning, which is a mechanism for decision making.
-
-That's why agency comes in degrees. In 1972, Allen Newell and Herbert Simon wrote a thermostat as a handful of if-then rules, as about the simplest thing you could call an agent. Start there and go up.
+**They hold across very different systems.** In 1972, Allen Newell and Herbert Simon wrote a thermostat as a handful of if-then rules, as about the simplest thing you could call an agent. Start there and go up.
 
 | Primitive | Thermostat | Plant leaning to light | Person | Coding agent |
 |---|---|---|---|---|
@@ -59,36 +57,54 @@ That's why agency comes in degrees. In 1972, Allen Newell and Herbert Simon wrot
 | Output handling | Switch on the furnace | Cells stretching, stem bends | Muscles | Showing text, running a tool |
 | Control flow | Keeps checking | Keeps going until the light is even | Act, see what happened, act again | Go again, hand back, or stop |
 
-[CoALA](https://arxiv.org/abs/2309.02427) already organizes language agents around memory, actions, and a decision procedure, and it separates much of what I'm separating. It's about language agents, and it doesn't split deciding from control flow. I'm after the layer underneath, the part that holds if you swap the language model for a rule or a brain.
+**The existing lists fit inside them.** Take the seven subsystems from the study of eleven coding agents.
 
-## What a harness is
+| Their subsystem | Which primitive it serves |
+|---|---|
+| Agent loop | Control flow |
+| LLM integration | Decision making |
+| Tools and actions | Output handling, with results coming back as input |
+| Memory and context | Context assembly |
+| Safety and permissions | Output handling, under limits |
+| Orchestration | Control flow |
+| Extensibility | None. It's about the harness as a product, not about agency. |
 
-In an AI agent, the model is the mechanism for decision making. The harness is the mechanisms for the other four. The model never takes anything in or does anything on its own. Everything goes through the harness.
+Six of the seven land in the five, and two pairs of them land in the same one. That's what I mean by a level lower. Their list describes how today's harnesses are organized. The five describe what any of that is for. [The four-element paper](https://arxiv.org/abs/2606.10106) maps the same way, and it uses the same take-one-away test I do, on the parts of a harness. [CoALA](https://arxiv.org/abs/2309.02427) organizes language agents around memory, actions, and a decision procedure, and already separates much of this, though it doesn't split deciding from control flow.
+
+## Mechanisms cause the variance
+
+The five are functions, so they don't change. Everything you choose when you build an agent is mechanism, and that's where the difference in capability comes from.
+
+Memory is the best example. You can build context assembly dead simple: take the instructions and what the user typed, and hand both over. Or you can build it rich, with episodic, semantic, and procedural memory. Both are context assembly. Memory isn't a sixth primitive. It's a mechanism for the second one. Same with tools, which are a mechanism for output handling, and planning, which is a mechanism for decision making.
+
+That's the whole difference between the thermostat and the person in the table above. Neither is missing a primitive. One has far more going on inside each.
+
+## What this lets us do
+
+**Say what a harness is.** In an AI agent, the model is the mechanism for decision making. The harness is the mechanisms for the other four. The model never takes anything in or does anything on its own. Everything goes through the harness.
 
 **Agent = Harness(Model)**
 
 <div class="figure"><svg class="fp" role="img" aria-label="Two ways to draw an AI agent. Model plus harness: two boxes side by side, each touching the environment. Harness of model: the model sits inside the harness, and only the harness touches the environment." viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:720px"><defs><marker id="fp-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><text class="ttl" x="180" y="34" text-anchor="middle">Model + Harness</text><text class="lab" x="180" y="54" text-anchor="middle">two peers, side by side</text><rect class="key" x="50" y="84" width="110" height="70" rx="10"/><text x="105" y="123.5" text-anchor="middle">Model</text><text x="180" y="124" text-anchor="middle" style="font-size:18px">+</text><rect class="box" x="200" y="84" width="110" height="70" rx="10"/><text x="255" y="123.5" text-anchor="middle">Harness</text><rect class="env" x="30" y="214" width="300" height="50" rx="12"/><text class="lab" x="180" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M105,158 L105,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="a" d="M255,158 L255,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/><path class="wrap" d="M360,20 L360,270"/><text class="ttl" x="540" y="34" text-anchor="middle">Harness(Model)</text><text class="lab" x="540" y="54" text-anchor="middle">one inside the other</text><rect class="box" x="420" y="72" width="240" height="96" rx="12"/><text x="436" y="93">Harness</text><rect class="key" x="485" y="102" width="110" height="50" rx="10"/><text x="540" y="131.5" text-anchor="middle">Model</text><rect class="env" x="390" y="214" width="300" height="50" rx="12"/><text class="lab" x="540" y="243" text-anchor="middle">ENVIRONMENT</text><path class="a" d="M540,172 L540,210" marker-start="url(#fp-a2)" marker-end="url(#fp-a2)"/></svg></div>
 
-The usual way to write it is Agent = Model + Harness, from [a LangChain post in March 2026](https://www.langchain.com/blog/the-anatomy-of-an-agent-harness). That post also says a model needs machinery that wraps it, so I don't think we disagree. I think the way we write it should say so.
+The usual way to write it is Agent = Model + Harness, from [a LangChain post in March 2026](https://www.langchain.com/blog/the-anatomy-of-an-agent-harness). That post also says a model needs machinery that wraps it, so I don't think we disagree. I think the way we write it should say so. Whether the two simply add up is still open: [one study](https://arxiv.org/abs/2604.00594) found they mostly do, and others found the best model in one harness isn't the best in another. My proposal doesn't depend on the answer.
 
-Whether a model's ability and a harness's ability simply add up is still open. [One study](https://arxiv.org/abs/2604.00594) found they mostly do. Others found the best model in one harness isn't the best in another. My proposal doesn't depend on the answer.
+**Describe agents in the same terms.** Say how a system does each of the five. Two agents then line up part against part, and a score gets reported for the pair.
 
-It does explain why the harness matters. A model can only decide from what it's shown, and the harness decides what that is.
+**Compare mechanisms.** Hold four still and change one. That's how we learn which memory system is best for which job, and it's the experiment we can't run cleanly today.
 
-## What we get
+**Find where something broke.** It never got the fact, the model never saw it, the model chose wrong, the tool failed, or it quit too early. Those are five different problems with five different fixes.
 
-With five fixed functions, the field can do four things it can't do now.
+**Build for the job.** Once we know which mechanisms work for which tasks, we can design each of the five on purpose.
 
-Describe any agent by how it does each of the five, so two agents line up part against part and a score gets reported for the pair.
+## Where I expect pushback
 
-Run clean experiments. Hold four still and change one. That's how we learn which memory system is best for which job.
+The objection I expect most is that a thermostat doesn't have agency. Fair. But any line you draw higher up, at planning or language, cuts out animals that plainly do. I think it's more useful to say agency comes in degrees, and that the degree is set by the mechanisms.
 
-Find where something broke. It never got the fact, the model never saw it, the model chose wrong, the tool failed, or it quit too early. Those are five different problems with five different fixes.
-
-Build for the job. Once we know which mechanisms work for which tasks, we can design each of the five on purpose.
+The weakest spot is control flow in the simplest systems. In a thermostat it's hard to point to the part that does it. It just runs. I still think it's a separate function, because in richer systems something clearly can override the decision, but that's where I'd push if I were arguing against me.
 
 ## Summary
 
-We can't compare agents until we can compare how they're built, and we can't compare how they're built until we agree on what the parts are for. I'm proposing five functional primitives that a system needs to have agency. What makes agents differ in capability is the mechanism built into each one. The loop itself is old, going back to cybernetics in the 1940s. What I'm adding is that agency requires these five.
+We can't compare agents until we can compare how they're built, and we can't compare how they're built until we agree on what the parts are for. I'm proposing five functional primitives that a system needs to have agency. What makes agents differ in capability is the mechanism built into each one.
 
 That could be wrong. It would take a system that has agency and is missing one of the five, two of the five that turn out to be the same job, or a part some agent needs that doesn't fit in any of them. I haven't found one. If you do, I want to hear it.
