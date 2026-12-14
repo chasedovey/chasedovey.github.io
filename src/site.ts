@@ -43,7 +43,7 @@ export const experience = [
   { meta: '2025–', name: 'HiddenLayer', text: 'Forward Deployed AI Architect', detail: 'Securing and red teaming agentic AI systems for enterprise customers.' },
   { meta: '2025–', name: 'AverageJoesLab', text: 'Founder, Chief Research Scientist', detail: 'An open research lab where anyone can contribute.', href: 'https://averagejoeslab.com' },
   { meta: '2025–', name: 'O’Dovey', text: 'Founder', detail: 'Professional services: consulting, training and implementation.', href: 'https://odovey.com' },
-  { meta: '2024–25', name: 'Microsoft', todo: 'confirm title (résumé says "Senior Context Developer")', detail: 'Azure Container Registry content, and agentic authoring and evaluation tools.' },
+  { meta: '2024–25', name: 'Microsoft', text: 'Senior Context Developer', detail: 'Azure Container Registry content, and agentic authoring and evaluation tools.' },
   { meta: '2023–', name: 'Chasing Cloud Careers', text: 'Co-founder', detail: 'Free, self-taught learning paths for engineering careers.', href: 'https://chasingcloudcareers.com' },
   { meta: '2021–24', name: 'CBTS', text: 'Principal Cloud Architect', detail: 'Cloud and AI architecture for enterprise migrations on Azure and AWS.' },
   { meta: '2019–24', name: 'Linux Academy, A Cloud Guru, Pluralsight', text: 'Training Architect, Azure', detail: 'Wrote nine Azure certification courses and their hands-on labs.' },

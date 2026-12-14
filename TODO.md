@@ -4,7 +4,6 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 ## Facts to confirm
 
-- [ ] Microsoft title: shown as a placeholder. The old résumé says "Senior Context Developer"; confirm the wording, then add it to `experience`.
 - [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
 - [ ] Draft label ("Researcher, engineer, teacher") and two-line bio.
 - [ ] Experience rows: titles, years and one-line descriptions are from the old résumé. HarnessGateway's start year (2026) is a guess.
