@@ -10,7 +10,7 @@ const { items } = Astro.props;
       <span class="meta">{item.meta}</span>
       <span>
         {item.href ? <a class="name" href={item.href}>{item.name}</a> : <span class="name">{item.name}</span>}
-        {item.text && <span class="text"> {item.text}</span>}
+        {item.text && <span class="text"> · {item.text}</span>}
         {item.todo && <span class="todo" title={item.todo}>placeholder</span>}
       </span>
     </li>

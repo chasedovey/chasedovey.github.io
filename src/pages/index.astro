@@ -1,87 +1,69 @@
 ---
 import Base from '../layouts/Base.astro';
 import Rows from '../components/Rows.astro';
-import Subscribe from '../components/Subscribe.astro';
-import { site, links, currently, research, teaching, software, organizations, timeline } from '../site';
-import { getPosts, year } from '../posts';
+import SubscribeButton from '../components/SubscribeButton.astro';
+import { site, links, runs, career, written, spoken, built } from '../site';
+import { getPosts } from '../posts';
 
-const posts = (await getPosts()).slice(0, 5).map((p) => ({
-  meta: year(p.data.date),
-  name: p.data.title,
-  href: `/writing/${p.id}/`,
-}));
-const writing = posts.length ? posts : [{ meta: 'Soon', name: 'First posts', todo: 'publish or bring posts over' }];
+const posts = await getPosts();
+const essays = posts.slice(0, 3).map((p) => ({ meta: 'Essay', name: p.data.title, href: `/writing/${p.id}/` }));
 ---
 <Base>
-  <!-- 1. Intro: who is this? -->
-  <div class="intro">
-    {site.headshot ? (
-      <img class="face" src={site.headshot} alt={site.name} width="56" height="56" />
-    ) : (
-      <div class="face empty" title="Headshot placeholder" aria-hidden="true"></div>
-    )}
-    <p class="lede">{site.intro}</p>
-    <ul class="proof">
-      {site.proof.map((p) => <li>{p}</li>)}
-    </ul>
+  <section id="about" class="about">
+    <h2 class="sr">About</h2>
+    <div class="who">
+      {site.headshot ? (
+        <img class="face" src={site.headshot} alt="" width="64" height="64" />
+      ) : (
+        <div class="face empty" title="Headshot placeholder" aria-hidden="true"></div>
+      )}
+      <div>
+        <p class="name">{site.name}</p>
+        <p class="role">{site.label}</p>
+      </div>
+    </div>
+
+    <div class="bio">{site.bio.map((p) => <p>{p}</p>)}</div>
+
     <p class="links">
       {links.map((l) =>
         l.href ? <a href={l.href} rel="me">{l.label}</a> : <span class="pending" title={l.todo}>{l.label}</span>
       )}
       <a href={`mailto:${site.email}`}>Email</a>
+      {site.resume ? <a href={site.resume}>Résumé</a> : <span class="pending" title="add the résumé PDF">Résumé</span>}
     </p>
-    <Subscribe />
-  </div>
 
-  <!-- 2. Currently: what is he working on? -->
-  <section>
-    <h2 class="label">Currently</h2>
-    <Rows items={currently.map((c) => ({ ...c, meta: '' }))} />
+    <div class="sub"><h3 class="label">Runs</h3><Rows items={runs} /></div>
+    <div class="sub"><h3 class="label">Career</h3><Rows items={career} /></div>
   </section>
 
-  <!-- 3. Work: what has he made? -->
-  <section id="work">
-    <h2 class="label">Work</h2>
-    <div class="sub first"><h3 class="label">Research</h3><Rows items={research} /></div>
-    <div class="sub">
-      <h3 class="label">Writing</h3>
-      <Rows items={writing} />
+  <section id="works">
+    <h2>Works</h2>
+    <div class="sub first">
+      <h3 class="label">Written</h3>
+      <Rows items={[...written, ...essays]} />
       {posts.length > 0 && <p class="more"><a href="/writing/">All writing</a></p>}
     </div>
-    <div class="sub"><h3 class="label">Teaching</h3><Rows items={teaching} /></div>
-    <div class="sub"><h3 class="label">Software</h3><Rows items={software} /></div>
+    <div class="sub"><h3 class="label">Spoken</h3><Rows items={spoken} /></div>
+    <div class="sub"><h3 class="label">Built</h3><Rows items={built} /></div>
   </section>
 
-  <!-- 4. Organizations: what does he run? -->
-  <section>
-    <h2 class="label">Organizations</h2>
-    <Rows items={organizations} />
-  </section>
-
-  <!-- 5. Background: where has he been? -->
-  <section id="background">
-    <h2 class="label">Background</h2>
-    <Rows items={timeline} />
-    <p class="more muted foot">
-      <span>{site.location}</span>
-      {site.resume ? <a href={site.resume}>Résumé</a> : <span>Résumé<span class="todo">placeholder</span></span>}
-      <a href="/bio/">Bio</a>
-      <a href={`mailto:${site.email}`}>{site.email}</a>
-    </p>
-  </section>
+  <p class="end"><SubscribeButton quiet /></p>
 </Base>
 
 <style>
-  .face { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin-bottom: 1.5rem; display: block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .about { margin-top: 0; }
+  .who { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.75rem; }
+  .face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
   .face.empty { border: 1px dashed var(--faint); }
-  .lede { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; font-weight: 600; margin: 0 0 1.25rem; max-width: 22ch; }
-  .proof { list-style: none; margin: 0 0 1.25rem; padding: 0; color: var(--muted); }
-  .proof li { padding: 0.1rem 0; }
-  .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0; font-size: 0.875rem; }
+  .name { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.03em; font-weight: 600; margin: 0; }
+  .role { margin: 0.2rem 0 0; color: var(--muted); }
+  .bio p { margin: 0 0 0.6rem; font-size: 1.0625rem; line-height: 1.55; }
+  .bio p:first-child { color: var(--fg); }
+  .bio p + p { color: var(--muted); }
+  .links { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 1.25rem 0 0; font-size: 0.875rem; }
   .pending { color: var(--faint); border-bottom: 1px dashed var(--faint); cursor: help; }
   .sub.first { margin-top: 0; }
-  .foot { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin-top: 1.25rem; }
-  /* "Currently" rows have no left column */
-  section:first-of-type :global(ul.rows li) { grid-template-columns: 1fr; }
-  section:first-of-type :global(ul.rows .meta) { display: none; }
+  .end { margin-top: 4rem; }
 </style>

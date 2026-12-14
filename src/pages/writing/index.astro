@@ -3,13 +3,11 @@ import Base from '../../layouts/Base.astro';
 import Rows from '../../components/Rows.astro';
 import { getPosts, formatDate } from '../../posts';
 const posts = await getPosts();
-const items = posts.map((p) => ({ meta: formatDate(p.data.date), name: p.data.title, text: p.data.description, href: `/writing/${p.id}/` }));
+const items = posts.map((p) => ({ meta: formatDate(p.data.date), name: p.data.title, href: `/writing/${p.id}/` }));
 ---
 <Base title="Writing" description="Writing by Chase Dovey.">
   <h1>Writing</h1>
   {items.length ? <Rows items={items} /> : <p class="muted">Nothing published yet.</p>}
 </Base>
 
-<style>
-  :global(ul.rows .text) { display: block; }
-</style>
+

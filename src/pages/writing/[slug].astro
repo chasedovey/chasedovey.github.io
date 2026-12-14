@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Subscribe from '../../components/Subscribe.astro';
+import SubscribeButton from '../../components/SubscribeButton.astro';
 import { render } from 'astro:content';
 import { getPosts, formatDate } from '../../posts';
 
@@ -17,10 +17,9 @@ const { Content } = await render(post);
     <h1>{post.data.title}</h1>
     <div class="prose"><Content /></div>
   </article>
-  <hr />
-  <Subscribe />
+  <p class="end"><SubscribeButton quiet /></p>
 </Base>
 
 <style>
-  hr { border: 0; border-top: 1px solid var(--line); margin: 4rem 0 0; }
+  .end { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--line); }
 </style>

@@ -1,0 +1,7 @@
+---
+// Opens the subscribe dialog defined in Base.astro. Falls back to the Substack page without JavaScript.
+import { site } from '../site';
+interface Props { quiet?: boolean }
+const { quiet = false } = Astro.props;
+---
+<a class:list={['subscribe-btn', { quiet }]} href={site.substack + '/subscribe'} data-subscribe>Subscribe</a>

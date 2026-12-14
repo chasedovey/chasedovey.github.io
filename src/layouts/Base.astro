@@ -2,6 +2,7 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/geist-mono';
 import { site, nav, links } from '../site';
+import SubscribeButton from '../components/SubscribeButton.astro';
 
 interface Props {
   title?: string;
@@ -33,6 +34,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
       <a class="brand" href="/">{site.name}</a>
       <nav aria-label="Main">
         {nav.map((item) => <a href={item.href}>{item.label}</a>)}
+        <SubscribeButton />
       </nav>
     </header>
     <main id="main" class="wrap">
@@ -42,10 +44,32 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
       <span>© {new Date().getFullYear()} {site.name}</span>
       <span class="foot-links">
         {links.filter((l) => l.href).map((l) => <a href={l.href} rel="me">{l.label}</a>)}
-        <a href="/bio/">Bio</a>
         <a href="/rss.xml">RSS</a>
       </span>
     </footer>
+
+    <dialog id="subscribe" aria-labelledby="subscribe-title">
+      <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      <h2 id="subscribe-title">Subscribe</h2>
+      <p class="muted">{site.subscribePitch}</p>
+      <iframe data-src={site.substack + '/embed'} title="Subscribe by email" scrolling="no"></iframe>
+    </dialog>
+
+    <script is:inline>
+      (() => {
+        const dialog = document.getElementById('subscribe');
+        if (!dialog || !dialog.showModal) return;
+        const frame = dialog.querySelector('iframe');
+        document.querySelectorAll('[data-subscribe]').forEach((el) =>
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (!frame.src) frame.src = frame.dataset.src;
+            dialog.showModal();
+          })
+        );
+        dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+      })();
+    </script>
   </body>
 </html>
 
@@ -88,9 +112,21 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
 
   header.wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1.5rem; padding-top: 2.5rem; padding-bottom: 4rem; }
   .brand { font-weight: 600; text-decoration: none; letter-spacing: -0.01em; }
-  nav { display: flex; gap: 1.25rem; }
-  nav a, footer a { color: var(--muted); text-decoration: none; }
-  nav a:hover, footer a:hover { color: var(--fg); }
+  nav { display: flex; align-items: center; gap: 1.25rem; }
+  a.subscribe-btn { color: var(--bg); background: var(--fg); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 500; text-decoration: none; transition: opacity 0.15s; }
+  a.subscribe-btn:hover { color: var(--bg); opacity: 0.8; }
+  a.subscribe-btn.quiet { color: var(--fg); background: none; border: 1px solid var(--line); }
+  a.subscribe-btn.quiet:hover { color: var(--fg); border-color: var(--fg); opacity: 1; }
+
+  dialog#subscribe { width: min(26rem, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; background: var(--bg); color: var(--fg); box-shadow: 0 20px 60px rgb(0 0 0 / 0.18); }
+  dialog#subscribe::backdrop { background: rgb(0 0 0 / 0.35); backdrop-filter: blur(2px); }
+  dialog#subscribe h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 0.25rem; }
+  dialog#subscribe p { margin: 0 0 1rem; font-size: 0.875rem; }
+  dialog#subscribe iframe { width: 100%; height: 150px; border: 0; border-radius: 8px; background: #fff; }
+  dialog#subscribe .close { position: absolute; top: 0.6rem; right: 0.8rem; border: 0; background: none; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; padding: 0.25rem; }
+  dialog#subscribe .close:hover { color: var(--fg); }
+  nav a:not(.subscribe-btn), footer a { color: var(--muted); text-decoration: none; }
+  nav a:not(.subscribe-btn):hover, footer a:hover { color: var(--fg); }
 
   main.wrap { min-height: 60vh; padding-bottom: 5rem; }
 
@@ -99,9 +135,10 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     font-family: var(--mono); font-size: 0.6875rem; font-weight: 500; letter-spacing: 0.08em;
     text-transform: uppercase; color: var(--muted); margin: 0 0 1rem;
   }
-  section { margin-top: 4.5rem; }
+  section { margin-top: 5rem; }
+  section > h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; font-weight: 600; margin: 0 0 1.75rem; }
   .sub { margin-top: 2.25rem; }
-  .sub .label { color: var(--faint); margin-bottom: 0.5rem; }
+  .sub .label { margin-bottom: 0.5rem; }
 
   /* Rows: the one repeated pattern */
   ul.rows { list-style: none; margin: 0; padding: 0; }

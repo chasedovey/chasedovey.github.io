@@ -6,24 +6,25 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 
 - [ ] Microsoft title: left off the site. The old résumé says "Senior Context Developer"; confirm the wording, then add it to `timeline`.
 - [ ] Figures removed as unverifiable (minutes viewed, project and lab counts, line counts). Add any back with a public source to link.
-- [ ] Draft intro line, proof points, "Currently" list and both bios.
-- [ ] Software selection (HarnessGateway, TinyClaw, nanollama): confirm these are the right three.
+- [ ] Draft label ("Researcher, engineer, teacher") and two-line bio.
+- [ ] Built list (HarnessGateway, TinyClaw, nanollama): confirm these are the right three.
 - [ ] Services name shown as "O'Dovey".
 - [ ] HarnessGateway links point at GitHub until it has a working site.
 
 ## Needed from Chase
 
-- [ ] Substack embed URL (`substackEmbedUrl`)
-- [ ] X, YouTube, Substack, Hugging Face and Google Scholar links (`links`)
-- [ ] Headshot (`headshot`), plus downloadable versions for the Bio page
+- [ ] Substack address: the site uses `cdovey.substack.com`. Your Substack profile is already `@chasedovey`; consider changing the publication address to match, then update `substack` in `src/site.ts`.
+- [ ] X, YouTube, Hugging Face and Google Scholar links (`links`)
+- [ ] Headshot (`headshot`)
 - [ ] Résumé PDF (`resume`)
 - [ ] Which cdovey.dev posts to bring over, if any
 
 ## Stubs to replace as the work lands
 
-- [ ] Research: first preprint
-- [ ] Teaching: book
-- [ ] Teaching: talks
+- [ ] Written: first preprint
+- [ ] Written: first book
+- [ ] Spoken: first talk
+- [ ] Spoken: YouTube channel and videos
 
 ## Before launch on chasedovey.com
 
@@ -33,7 +34,7 @@ All site content is in `src/site.ts`. Placeholders show on the site with a dashe
 - [ ] Set the custom domain in the repo's Pages settings and verify the domain on the GitHub account
 - [ ] Add GitHub's A records and the `www` CNAME at Namecheap
 - [ ] Turn on "Enforce HTTPS" once the certificate is issued
-- [ ] Send a test post through Substack to check the site-to-inbox path
+- [ ] Subscribe through the dialog with a real address, then send a test post through Substack
 
 ## After launch
 
