@@ -1,11 +1,11 @@
 ---
 title: "Functional Primitives of Agency"
-description: "An essay proposing the five functional primitives a system needs to have agency. The mechanisms built into each one are what make agents differ in capability."
+description: "An essay proposing the five functional primitives a system needs to have agency, in AI and beyond. The mechanisms built into each one account for the variation between agents."
 date: 2026-12-14
 image: /writing/functional-primitives-of-agency/share.png
 ---
 
-The industry says we can't compare agents fairly because the way they're built varies so much. I'd go a step further: we can't even compare the ways they're built, because we haven't agreed on what the parts are for. I'm proposing that agreement: five functional primitives that a system needs in order to have agency. They are input handling, context assembly, decision making, output handling, and control flow. The mechanisms built into each one are what make one agent more capable than another.
+The AI industry says we can't compare agents fairly because the way they're built varies so much. I'd go a step further: we can't even compare the ways they're built, because we haven't agreed on what the parts are for. I'm proposing that agreement, and I think it reaches past AI to agency of any kind: five functional primitives that a system needs in order to have agency. They are input handling, context assembly, decision making, output handling, and control flow. The mechanisms built into each function account for the variation between agents. Memory, for example, can be built many ways, and that's why one agent recalls better or worse than another.
 
 ## The problem
 
@@ -71,7 +71,7 @@ They also hold across very different systems. In 1972, Allen Newell and Herbert 
 
 The five are functions, so they don't change. Everything you choose when you build an agent is mechanism, and that's where the difference in capability comes from.
 
-Memory is the best example. You can build context assembly dead simple: take the instructions and what the user typed, and hand both over. Or you can build it rich, with episodic, semantic, and procedural memory. Both are context assembly. Memory isn't a sixth primitive. It's a mechanism for the second one. Same with tools, which are a mechanism for output handling, and planning, which is a mechanism for decision making.
+Memory is the best example. You can build context assembly dead simple: take the instructions and what the user typed, and hand both over. Or you can build it rich, with episodic, semantic, and procedural memory. The second one will recall far more than the first. Both are context assembly. Memory isn't a sixth primitive. It's a mechanism for the second one. Same with tools, which are a mechanism for output handling, and planning, which is a mechanism for decision making.
 
 That's the whole difference between the thermostat and the person in the table above. Neither is missing a primitive. One has far more going on inside each.
 
