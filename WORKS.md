@@ -26,6 +26,8 @@ Articles are published on this site first. Every other type is hosted on the pla
 
 ### Publishing an article
 
+To start a new essay, copy [`templates/essay.md`](templates/essay.md). It lays out the standard structure: introduction, body, counterargument, conclusion.
+
 1. Add a Markdown file to `src/content/writing/`. The file name becomes the address: `five-primitives.md` is published at `/writing/five-primitives/`.
 2. Start it with a title, a one-sentence description and a date. The description is shown under the title, on the Writing page, in search results and in link previews. Write it as a plain statement of what the piece is, not as a pitch:
 
