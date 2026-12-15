@@ -14,7 +14,7 @@ const { Content } = await render(post);
 const date = post.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 const minutes = Math.max(1, Math.round((post.body ?? '').split(/\s+/).length / 230));
 ---
-<Base title={post.data.title} description={post.data.description} image={post.data.image}>
+<Base title={post.data.title} description={post.data.description} image={post.data.image} imageAlt={post.data.imageAlt} published={post.data.date}>
   <article>
     <p class="meta"><a href="/writing/">Writing</a> · <time datetime={post.data.date.toISOString()}>{date}</time> · {minutes} min read</p>
     <h1>{post.data.title}</h1>

@@ -11,6 +11,7 @@ const writing = defineCollection({
     date: z.coerce.date(),
     draft: z.boolean().default(false),
     image: z.string().optional(), // picture shown when the article is shared
+    imageAlt: z.string().optional(), // what that picture shows, for screen readers
   }),
 });
 

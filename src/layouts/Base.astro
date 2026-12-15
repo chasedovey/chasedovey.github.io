@@ -8,11 +8,23 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  imageAlt?: string; // describes the share picture for screen readers
+  published?: Date; // set on articles, so search engines and social cards treat the page as one
 }
-const { title, description = site.description, image } = Astro.props;
+const { title, description = site.description, image, imageAlt, published } = Astro.props;
 const shareImage = image ? new URL(image, site.url).href : undefined;
 const pageTitle = title ? `${title} · ${site.name}` : site.name;
 const canonical = new URL(Astro.url.pathname, site.url).href;
+const articleData = published && {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: title,
+  description,
+  datePublished: published.toISOString(),
+  author: { '@type': 'Person', name: site.name, url: site.url },
+  mainEntityOfPage: canonical,
+  ...(shareImage ? { image: shareImage } : {}),
+};
 ---
 <!doctype html>
 <html lang="en">
@@ -27,9 +39,15 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={published ? 'article' : 'website'} />
+    <meta property="og:site_name" content={site.name} />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    {published && <meta property="article:author" content={site.name} />}
     {shareImage && <meta property="og:image" content={shareImage} />}
+    {shareImage && imageAlt && <meta property="og:image:alt" content={imageAlt} />}
     <meta name="twitter:card" content={shareImage ? 'summary_large_image' : 'summary'} />
+    {shareImage && imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
+    {articleData && <script type="application/ld+json" set:html={JSON.stringify(articleData)} />}
     <meta name="color-scheme" content="light dark" />
   </head>
   <body>
@@ -214,6 +232,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
   .fp .ah { fill: currentColor; }
   .prose .figure { margin: 2em 0; overflow-x: auto; }
   .prose .figure svg { display: block; margin: 0 auto; }
+  .prose .figure figcaption { margin-top: 0.75em; font-size: 0.85rem; line-height: 1.5; color: var(--muted); text-align: center; }
   @media (max-width: 34rem) { .prose .figure svg { min-width: 34rem; } }
   .prose figure.diagram { margin: 2em 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow-x: auto; text-align: center; }
   .prose figure.diagram svg { max-width: 100%; height: auto; }
