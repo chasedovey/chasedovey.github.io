@@ -209,6 +209,14 @@ const articleData = published && {
   .prose { font-size: 1rem; line-height: 1.75; }
   .prose h2 { font-size: 1.25rem; letter-spacing: -0.02em; font-weight: 600; margin: 2.5em 0 0.6em; }
   .prose h3 { font-size: 1.05rem; font-weight: 600; margin: 2em 0 0.5em; }
+  /* Footnotes: small numbered links in the text, and the list of notes at the end of an article. */
+  .prose sup { font-size: 0.7em; line-height: 0; }
+  .prose sup a { text-decoration: none; padding: 0 0.1em; }
+  .prose .footnotes { margin-top: 3.5em; padding-top: 1.5em; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--muted); }
+  .prose .footnotes ol { padding-left: 2em; }
+  .prose .footnotes li { margin: 0 0 0.75em; }
+  .prose .footnotes li p { margin: 0; }
+  .prose .footnotes .data-footnote-backref { text-decoration: none; margin-left: 0.25em; }
   .prose p, .prose ul, .prose ol { margin: 0 0 1.25em; }
   .prose img { max-width: 100%; height: auto; border-radius: 12px; }
   .prose blockquote { margin: 1.5em 0; padding-left: 1rem; border-left: 2px solid var(--line); color: var(--muted); }
