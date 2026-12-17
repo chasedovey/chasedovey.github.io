@@ -9,34 +9,33 @@ draft: true
 HOW TO USE THIS TEMPLATE
 1. Copy this file into src/content/writing/ and rename it. The file name becomes the address:
    my-essay.md is published at /writing/my-essay/
-2. Replace everything in [brackets]. Delete these comment blocks, or leave them: they never show on the site.
+2. Replace everything in [brackets]. These comment blocks never show on the site.
 3. Remove "draft: true" above when it is ready to publish.
 
-RULES
-- State the claim in the first paragraph.
-- One point per paragraph. Say each thing once.
-- Link to sources where you use them.
-- No headings needed. The order of the paragraphs carries the structure.
+THE FORMAT
+Introduction, body, conclusion. The classic version is five paragraphs: one to open,
+three to support, one to close. A longer essay keeps the same format and grows the body.
+No headings needed. The order of the paragraphs carries the structure.
 -->
 
-<!-- INTRODUCTION: hook, background, thesis. One paragraph, two at most. -->
+<!-- 1. INTRODUCTION: one paragraph. -->
 
-[Hook: the observation, problem or common belief that gets the reader's attention.] [Background: what the reader needs to know to follow you.] [Thesis: the one claim this essay defends, and why it matters.]
+[Hook: a sentence that gets the reader's attention.] [Background: what they need to know to follow you.] [Thesis: your main claim, in one sentence, at the end of the paragraph.]
 
-<!-- BODY: one paragraph per point. Each paragraph: the point, the support, the link. -->
+<!-- 2. BODY: one paragraph per supporting point, strongest first. -->
 
-[Point 1, stated in the first sentence.] [Support: evidence, an example or reasoning, with a [link to the source](https://example.com).] [Link: tie it back to the thesis, or lead into the next point.]
+[Topic sentence: your strongest supporting point.] [Evidence: a fact, example, or quote, with a [link to the source](https://example.com).] [Explanation: why the evidence backs the point.] [Transition: a sentence leading to the next paragraph.]
 
-[Point 2, stated in the first sentence.] [Support.] [Link.]
+[Topic sentence: your second point.] [Evidence.] [Explanation.] [Transition.]
 
-[Point 3, stated in the first sentence.] [Support.] [Link.]
+[Topic sentence: your third point.] [Evidence.] [Explanation.] [Transition.]
 
-<!-- Add or remove body paragraphs as the argument needs. Put them in the order that builds the case. -->
+<!-- Add body paragraphs if the argument needs more than three points. -->
 
-<!-- COUNTERARGUMENT: the strongest objection, stated fairly, and your answer. -->
+<!-- 3. COUNTERARGUMENT (optional): use it when the essay argues a position. Delete it otherwise. -->
 
-[The strongest objection to the thesis, put the way someone who holds it would put it.] [Where it is right.] [Why the thesis still holds, or where it does not.]
+[The best objection to your claim, put the way someone who holds it would put it.] [Your answer to it.]
 
-<!-- CONCLUSION: restate, pull together, close. One paragraph. -->
+<!-- 4. CONCLUSION: one paragraph. -->
 
-[The thesis restated in light of what you argued.] [The points pulled together in a sentence.] [The close: what it means, or what you want from the reader.]
+[The thesis restated in new words.] [The supporting points summed up.] [A closing thought.]
