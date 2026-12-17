@@ -9,12 +9,12 @@ draft: true
 
 ## The proposal
 
-Frontier AI has outrun the vocabulary we use to define an agent. As a result, we struggle to benchmark agents, compare them fairly, diagnose them when they fail, and observe them well enough to keep them secure.[^1] I'm proposing five functional primitives of agency to fix that: input handling, context assembly, decision making, output handling, and control flow.
+Frontier AI has outrun the vocabulary we use to define an agent. As a result, we struggle to compare agents.[^1] I'm proposing five functional primitives of agency to fix that: input handling, context assembly, decision making, output handling, and control flow.
 
-I worked these primitives out through my own research building agent harnesses, and I've found them a useful framework for designing agents and troubleshooting my builds. I believe they also let us study agents scientifically: hold four primitives constant, change the mechanisms implemented in the fifth, and measure what happens. That would give us benchmarks and evals that measure what they're meant to measure.
+I worked these out building agent harnesses, and they've been useful for my builds. I believe they also let us study agents scientifically: hold four primitives constant, change the mechanisms in the fifth, and measure what happens.
 
-I also propose that these primitives go a level deeper than AI. I believe they describe agency in all its variations, whether it's a thermostat, a plant, a person, or a coding agent, and that what differs from one to the next is the mechanisms implemented within each functional primitive. That would make them useful well beyond the AI industry. If I'm wrong about that, they're still useful inside it as a way to unify agent builders.
+I also believe they go a level deeper than AI and describe agency in all its variations, from a thermostat to a person to a coding agent, with only the mechanisms differing. If I'm wrong, they're still a way to unify agent builders.
 
-First I'll cover what an agent is. Then I'll walk through the five primitives one at a time. I'll end with what it all adds up to and what I'm doing next.
+First, what an agent is. Then the five, one at a time. Then what it adds up to and what's next.
 
 [^1]: Kapoor et al. (2025), [Holistic Agent Leaderboard](https://arxiv.org/abs/2510.11977), on harnesses changing results while rarely being compared. Zhang et al. (2026), [arXiv:2605.23950](https://arxiv.org/abs/2605.23950), on every benchmark score being produced by a model and a harness together.
