@@ -9,12 +9,12 @@ draft: true
 
 ## The proposal
 
-Frontier AI has outrun the vocabulary we use to define an agent. As a result, we struggle to compare agents.[^1] I'm proposing five functional primitives of agency to fix that: input handling, context assembly, decision making, output handling, and control flow.
+Frontier AI has outrun its vocabulary, and we can't properly compare agents without one.[^1] I'm proposing five functional primitives of agency to fix that: input handling, context assembly, decision making, output handling, and control flow.
 
-I worked these out building agent harnesses, and they've been useful for my builds. I suspect they will let us study agents scientifically: hold four primitives constant, change the mechanisms in the fifth, and measure what happens.
+I worked them out while building and using agent harnesses, to get past my own trouble comparing agents. I suspect they'll let us compare agents scientifically: hold four primitives constant, change the mechanisms in the fifth, and measure what happens.
 
-I also believe they go a level deeper than AI and describe agency in all its variations, from a thermostat to a person to a coding agent, with only the mechanisms of each functional primitive differing. If I'm wrong, they're still a way to unify agent builders around a common set of vocabulary.
+I also believe they go a level deeper than AI and describe agency in all its variations, from a thermostat to a person to a coding agent, with only the mechanisms differing. If I'm wrong, they still give agent builders a common vocabulary.
 
-I will start my argument by describing what an agent is, what is meant by function and mechanisms, and then I will define the five primitives, one at a time. I will close out with a counterargument, a summary, and next steps.
+I'll start with what an agent is and what I mean by function and mechanism. Then I'll define the five primitives one at a time. I'll close with a counterargument, a summary, and next steps.
 
 [^1]: Kapoor et al. (2025), [Holistic Agent Leaderboard](https://arxiv.org/abs/2510.11977), on harnesses changing results while rarely being compared. Zhang et al. (2026), [arXiv:2605.23950](https://arxiv.org/abs/2605.23950), on every benchmark score being produced by a model and a harness together.
